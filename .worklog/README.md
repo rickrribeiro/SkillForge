@@ -55,6 +55,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D2. Keep the official skill graph intact; add goal-specific knowledge as separate, contextual nodes
+
+- **When:** Dec 7
+- **Area:** data
+- **Context:** `skills.json` is a 100-node taxonomy where `parent_id` is a category (Kotlin sits under Android), not a learning dependency. Gap analysis must start from it, but "learn Go" needs finer knowledge (goroutines, error handling) that the graph does not have.
+- **Options considered:** treat `parent_id` as prerequisites; build a general ontology on top of the graph; keep the graph as-is and add extended skills plus prerequisite/transfer links only for the learner's goal.
+- **Choice:** official skills are imported with their original ids (`key` = id) by a data migration; extended skills get `x-` keys and an origin (learner or AI); prerequisite and transfer links are stored per gap analysis, not globally.
+- **Why:** misreading categories as prerequisites would produce wrong paths, and a universal ontology is not buildable or checkable in a hackathon. Contextual links stay small, are justified for one goal and can be validated. Trade-off: links are not reused across learners.
+- **Agent's role:** the brief set the rule (preserve ids, `parent_id` is not a prerequisite); the agent designed the `Skill` model and key scheme, wrote the validating importer (duplicates, unknown parents, cycles) and its tests.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
