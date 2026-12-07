@@ -1,0 +1,8 @@
+{% if in_flight %}
+<div class="mb-6 rounded-lg border border-sky-200 bg-sky-50 px-5 py-3 text-sm text-sky-900" role="status" data-auto-reload="10">
+  {% for job in in_flight %}
+  <p class="flex items-center gap-2"><span class="inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span>{{ job.label }} is in progress (started {{ job.started_at|timesince }} ago).</p>
+  {% endfor %}
+  <p class="mt-1 text-xs text-sky-700">It keeps running even if you leave this page. This page refreshes on its own; the previous content stays until the new one is ready.</p>
+</div>
+{% endif %}

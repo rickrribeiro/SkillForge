@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Planning interview{% endblock %}
 {% block content %}
+{% include "partials/in_flight.html" %}
 <header class="mb-8 max-w-3xl">
   <p class="eyebrow">{{ goal.name }} · optional, before planning</p>
   <h1 class="h1 mt-1">Planning interview</h1>
@@ -108,7 +109,7 @@
     </section>
     {% endif %}
     {% if interview %}
-    <form method="post" action="{% url 'profile_interview_action' goal.pk %}">{% csrf_token %}<button name="action" value="start" class="btn-ghost btn-sm" {% if not ai_ready %}disabled{% endif %}>Restart interview</button></form>
+    <form method="post" action="{% url 'profile_interview_action' goal.pk %}" data-loading="Restarting…">{% csrf_token %}<button name="action" value="start" class="btn-ghost btn-sm" {% if not ai_ready %}disabled{% endif %}>Restart interview</button></form>
     {% endif %}
   </aside>
 </div>

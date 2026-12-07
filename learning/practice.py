@@ -22,6 +22,10 @@ from planning.schemas import PathProposalSchema
 MAX_REMEDIAL_HOURS = 4
 
 
+class AlreadyDecided(Exception):
+    pass
+
+
 def exercises_for(step: Step):
     return Exercise.objects.filter(step__in=step.lineage())
 
@@ -213,9 +217,14 @@ def decide(adaptation: Adaptation, accept: bool):
     ('explanation', (request, misconception)) | ('exercise', focus) | ('proposal', proposal) | ('step', step) | None.
     Accepting never counts as evidence: only a later correct answer resolves the difficulty.
     """
-    adaptation.status = Adaptation.Status.ACCEPTED if accept else Adaptation.Status.DISMISSED
-    adaptation.decided_at = timezone.now()
-    adaptation.save(update_fields=["status", "decided_at"])
+    status = Adaptation.Status.ACCEPTED if accept else Adaptation.Status.DISMISSED
+    # Conditional update: a second submit (double click, another tab) cannot act twice.
+    decided = Adaptation.objects.filter(pk=adaptation.pk, status=Adaptation.Status.PROPOSED).update(
+        status=status, decided_at=timezone.now()
+    )
+    if not decided:
+        raise AlreadyDecided()
+    adaptation.refresh_from_db()
     if not accept:
         return None
     match adaptation.kind:

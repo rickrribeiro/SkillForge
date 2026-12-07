@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 
 from ai.engine import ai_available
 from ai.errors import AIError
+from ai.locks import AlreadyRunning, running, single_flight, tell_busy
 from catalog.models import Skill
 from ai.errors import ValidationFailed
 from planning import gaps, paths
@@ -73,6 +74,7 @@ def gap_analysis(request, goal):
             "ai_ready": ai_available(),
             "skill_names": Skill.objects.visible_to(request.user).values_list("name", flat=True),
             "offer_fallback": request.session.pop("offer_gap_fallback", False),
+            "in_flight": running(f"gap:{goal.pk}"),
         },
     )
 
@@ -92,7 +94,10 @@ def gap_run(request, goal):
             messages.warning(request, "Fallback analysis created from the skill graph (no AI).")
         return redirect("gap_analysis", goal.pk)
     try:
-        gaps.analyze_with_ai(goal)
+        with single_flight(f"gap:{goal.pk}", "The gap analysis"):
+            gaps.analyze_with_ai(goal)
+    except AlreadyRunning as exc:
+        tell_busy(request, exc)
     except AIError as exc:
         messages.error(
             request,
@@ -186,6 +191,7 @@ def learning_path(request, goal):
         "open_proposal": goal.proposals.filter(applied_at__isnull=True, discarded_at__isnull=True).first(),
         "ai_ready": ai_available(),
         "offer_fallback": request.session.pop("offer_path_fallback", False),
+        "in_flight": running(f"plan:{goal.pk}"),
     }
     if path:
         steps = list(path.steps.prefetch_related("skills", "prerequisites", "notes"))
@@ -213,7 +219,11 @@ def path_propose(request, goal):
         if request.POST.get("mode") == "graph":
             proposal = paths.propose_with_graph(goal, reason)
         else:
-            proposal = paths.propose_with_ai(goal, reason)
+            with single_flight(f"plan:{goal.pk}", "The planner"):
+                proposal = paths.propose_with_ai(goal, reason)
+    except AlreadyRunning as exc:
+        tell_busy(request, exc)
+        return redirect("learning_path", goal.pk)
     except AIError as exc:
         messages.error(request, f"The planner failed: {exc.user_message} Your current plan was kept.")
         request.session["offer_path_fallback"] = True

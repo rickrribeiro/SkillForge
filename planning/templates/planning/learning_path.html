@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Learning path{% endblock %}
 {% block content %}
+{% include "partials/in_flight.html" %}
 {% if not path %}
   <header class="mb-8">
     <p class="eyebrow">{{ goal.name }}</p>

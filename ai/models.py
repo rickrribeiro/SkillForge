@@ -48,3 +48,18 @@ class AIRun(models.Model):
 
     def __str__(self):
         return f"{self.task} {self.status}"
+
+
+class InFlight(models.Model):
+    """One running AI generation per key (e.g. "lesson:12"), shared by every request and process.
+
+    Prevents duplicate generations from double submits, reloads or a second tab.
+    A row older than the AI timeout is treated as abandoned.
+    """
+
+    key = models.CharField(max_length=80, unique=True)
+    label = models.CharField(max_length=120)
+    started_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.key

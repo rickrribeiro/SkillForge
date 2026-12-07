@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Gap analysis{% endblock %}
 {% block content %}
+{% include "partials/in_flight.html" %}
 <header class="mb-8 flex flex-wrap items-end justify-between gap-4">
   <div>
     <p class="eyebrow">{{ goal.name }}</p>

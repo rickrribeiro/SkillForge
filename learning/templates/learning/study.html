@@ -3,6 +3,7 @@
 {% block title %}{{ step.title }}{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/pygments.css' %}">{% endblock %}
 {% block content %}
+{% include "partials/in_flight.html" %}
 <nav class="mb-4 flex flex-wrap items-center gap-2 text-xs text-stone-500">
   <a href="{% url 'learning_path' goal.pk %}" class="hover:text-ink">Learning path</a><span>/</span>
   <span>{{ step.module.title }}</span>

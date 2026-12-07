@@ -1,3 +1,5 @@
+from contextlib import nullcontext
+
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -7,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from ai.engine import ai_available
 from ai.errors import AIError
+from ai.locks import AlreadyRunning, running, single_flight, tell_busy
 from catalog.models import Skill
 from planning import overview
 from profiles import goals as goal_service
@@ -172,6 +175,8 @@ def goal_switch(request):
 
 # --- interview (extension E1), per goal -------------------------------------------
 
+AI_ACTIONS = {"start", "answer", "skip", "retry", "finish"}
+
 
 def _open_interview(goal):
     return goal.interviews.exclude(status=Interview.Status.SAVED).first()
@@ -190,6 +195,7 @@ def interview_page(request, goal):
             "ai_ready": ai_available(),
             "manual_draft": interview_service.manual_briefing(current) if current else "",
             "granularities": LearningGoal.Granularity.choices,
+            "in_flight": running(f"interview:{goal.pk}"),
         },
     )
 
@@ -200,34 +206,40 @@ def interview_action(request, goal):
     current = _open_interview(goal)
     action = request.POST.get("action")
     try:
-        if action == "start":
-            if current:
+        guard = single_flight(f"interview:{goal.pk}", "The interviewer") if action in AI_ACTIONS else nullcontext()
+        with guard:
+            if action == "start":
+                if current:
+                    current.delete()
+                interview_service.start(goal)
+            elif action in ("answer", "skip") and current:
+                text = request.POST.get("answer", "")[:2000]
+                if not current.pending_question:
+                    messages.warning(request, "This question was already answered.")
+                elif action == "answer" and not text.strip():
+                    messages.error(request, "Write an answer, pick a suggestion, or skip the question.")
+                else:
+                    interview_service.answer(current, text, skipped=action == "skip")
+            elif action == "retry" and current and not current.pending_question:
+                interview_service.retry(current)
+            elif action == "finish" and current:
+                interview_service.finish(current)
+            elif action == "save" and current:
+                interview_service.save_briefing(
+                    current, request.POST.get("briefing", "")[:6000], request.POST.get("granularity", "")
+                )
+                messages.success(request, "Briefing saved. The gap analysis and planner will use it.")
+                return redirect("gap_analysis", goal.pk)
+            elif action == "manual":
+                current = current or Interview.objects.create(goal=goal, status=Interview.Status.FINISHED)
+                current.status = Interview.Status.FINISHED
+                current.briefing = current.briefing or interview_service.manual_briefing(current)
+                current.save()
+            elif action == "discard" and current:
                 current.delete()
-            interview_service.start(goal)
-        elif action in ("answer", "skip") and current:
-            text = request.POST.get("answer", "")[:2000]
-            if action == "answer" and not text.strip():
-                messages.error(request, "Write an answer, pick a suggestion, or skip the question.")
-            else:
-                interview_service.answer(current, text, skipped=action == "skip")
-        elif action == "retry" and current and not current.pending_question:
-            interview_service.retry(current)
-        elif action == "finish" and current:
-            interview_service.finish(current)
-        elif action == "save" and current:
-            interview_service.save_briefing(
-                current, request.POST.get("briefing", "")[:6000], request.POST.get("granularity", "")
-            )
-            messages.success(request, "Briefing saved. The gap analysis and planner will use it.")
-            return redirect("gap_analysis", goal.pk)
-        elif action == "manual":
-            current = current or Interview.objects.create(goal=goal, status=Interview.Status.FINISHED)
-            current.status = Interview.Status.FINISHED
-            current.briefing = current.briefing or interview_service.manual_briefing(current)
-            current.save()
-        elif action == "discard" and current:
-            current.delete()
-            messages.success(request, "Interview discarded. Your goal did not change.")
+                messages.success(request, "Interview discarded. Your goal did not change.")
+    except AlreadyRunning as exc:
+        tell_busy(request, exc)
     except AIError as exc:
         messages.error(request, f"The interviewer failed: {exc.user_message} Your answers are kept.")
     return redirect("profile_interview", goal.pk)

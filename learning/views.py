@@ -6,6 +6,7 @@ from django.views.decorators.http import require_POST
 
 from ai.engine import ai_available
 from ai.errors import AIError, ValidationFailed
+from ai.locks import AlreadyRunning, running, single_flight, tell_busy
 from learning import practice, services, state
 from learning.models import Adaptation, Exercise, Explanation
 from learning.rendering import render_markdown
@@ -58,6 +59,7 @@ def study(request, pk):
                 for e in Explanation.objects.filter(step__in=step.lineage()).order_by("created_at")
             ],
             "explain_draft": request.session.pop(f"explain-draft-{step.pk}", ""),
+            "in_flight": running(f"lesson:{step.pk}", f"explain:{step.pk}"),
             "retry_exercise": state_retry_exercise(step),
         },
     )
@@ -69,7 +71,11 @@ def lesson_generate(request, pk):
     step = own_step(request, pk)
     focus = request.POST.get("focus", "").strip()[:500]
     try:
-        services.generate_lesson(step, focus=focus)
+        with single_flight(f"lesson:{step.pk}", "Writing this masterclass"):
+            services.generate_lesson(step, focus=focus)
+    except AlreadyRunning as exc:
+        tell_busy(request, exc)
+        return redirect("study", pk=step.pk)
     except AIError as exc:
         messages.error(request, f"The lesson could not be generated: {exc.user_message}"
                        + (" The previous version is still here." if services.current_lesson(step) else ""))
@@ -89,7 +95,12 @@ def explanation_generate(request, pk):
         messages.error(request, "Say what is unclear: a concept, a passage you paste, or a question.")
         return redirect("study", pk=step.pk)
     try:
-        explanation = services.generate_explanation(step, ask)
+        with single_flight(f"explain:{step.pk}", "An explanation for this step"):
+            explanation = services.generate_explanation(step, ask)
+    except AlreadyRunning as exc:
+        tell_busy(request, exc)
+        request.session[f"explain-draft-{step.pk}"] = ask
+        return redirect(reverse("study", args=[step.pk]) + "#explain")
     except AIError as exc:
         messages.error(request, f"The explanation could not be generated: {exc.user_message} Your question is kept below.")
         request.session[f"explain-draft-{step.pk}"] = ask
@@ -120,6 +131,7 @@ def _practice_context(request, step):
         "exercises": exercises,
         "adaptation": adaptation,
         "ai_ready": ai_available(),
+        "in_flight": running(f"practice:{step.pk}", *(f"assess:{ex.pk}" for ex in exercises)),
     }
 
 
@@ -134,7 +146,10 @@ def practice_page(request, pk):
 def practice_generate(request, pk):
     step = own_step(request, pk)
     try:
-        practice.generate_exercises(step)
+        with single_flight(f"practice:{step.pk}", "Designing exercises for this step"):
+            practice.generate_exercises(step)
+    except AlreadyRunning as exc:
+        tell_busy(request, exc)
     except AIError as exc:
         messages.error(request, f"Exercises could not be generated: {exc.user_message}")
     return redirect("practice", pk=step.pk)
@@ -157,7 +172,10 @@ def exercise_answer(request, pk):
         messages.error(request, "Write an answer first.")
     else:
         try:
-            attempt = practice.assess(exercise, answer)
+            with single_flight(f"assess:{exercise.pk}", "Assessing your answer to this exercise"):
+                attempt = practice.assess(exercise, answer)
+        except AlreadyRunning as exc:
+            tell_busy(request, exc)
         except AIError as exc:
             messages.error(request, f"Your answer could not be assessed: {exc.user_message} Nothing was recorded; your text is below.")
             request.session[f"draft-{exercise.pk}"] = answer
@@ -182,6 +200,9 @@ def adaptation_decide(request, pk):
     request.goal = step.path.goal
     try:
         outcome = practice.decide(adaptation, accept=request.POST.get("decision") == "accept")
+    except practice.AlreadyDecided:
+        messages.warning(request, "This suggestion was already decided (for example in another tab).")
+        return redirect("practice", pk=step.pk)
     except ValidationFailed as exc:
         messages.error(request, f"The plan change could not be built: {exc}")
         return redirect("practice", pk=step.pk)
