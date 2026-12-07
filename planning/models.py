@@ -90,7 +90,7 @@ class LearningPath(models.Model):
     """One version of the learner's plan. Older versions are kept as snapshots."""
 
     profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="paths")
-    analysis = models.ForeignKey(GapAnalysis, on_delete=models.PROTECT, related_name="paths")
+    analysis = models.ForeignKey(GapAnalysis, on_delete=models.CASCADE, related_name="paths")
     version = models.PositiveIntegerField()
     source = models.CharField(max_length=10, choices=Source)
     title = models.CharField(max_length=200)

@@ -55,3 +55,20 @@ class ProfileTests(TestCase):
     def test_pages_require_login(self):
         self.client.logout()
         self.assertEqual(self.client.get(reverse("profile")).status_code, 302)
+
+
+class DemoSeedTests(TestCase):
+    def test_seed_can_be_rerun_after_the_demo_learner_has_a_plan(self):
+        from django.core.management import call_command
+
+        call_command("seed_demo", verbosity=0)
+        user = User.objects.get(username="demo")
+        self.client.force_login(user)
+        self.client.post(reverse("gap_run"), {"mode": "graph"})
+        self.client.post(reverse("path_propose"), {"mode": "graph"})
+        from planning.models import PathProposal
+
+        proposal = PathProposal.objects.get()
+        self.client.post(reverse("path_proposal_decide", args=[proposal.pk]), {"decision": "apply"})
+        call_command("seed_demo", verbosity=0)
+        self.assertFalse(PathProposal.objects.exists())
