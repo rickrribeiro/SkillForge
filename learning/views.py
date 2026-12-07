@@ -285,6 +285,9 @@ def adaptation_decide(request, pk):
         return redirect("practice", pk=step.pk)
     if kind == "proposal":
         return redirect("path_proposal", pk=value.pk)
+    if kind == "reassess":
+        messages.success(request, f"Start a short interview on {value.difficulty} when you are ready.")
+        return redirect(reverse("career_interview_new", args=[step.path.goal_id]) + f"?skill={value.difficulty}")
     return redirect("study", pk=value.pk)
 
 

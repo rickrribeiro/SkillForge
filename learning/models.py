@@ -131,6 +131,7 @@ class Adaptation(models.Model):
         EXTRA_EXERCISE = "extra_exercise", "Extra exercise"
         PREREQUISITE = "prerequisite", "Revisit a prerequisite"
         REMEDIAL_STEP = "remedial_step", "Add a focused step to the plan"
+        REASSESS = "reassess", "Assess again"
 
     class Status(models.TextChoices):
         PROPOSED = "proposed", "Proposed"
@@ -138,7 +139,11 @@ class Adaptation(models.Model):
         DISMISSED = "dismissed", "Dismissed"
 
     step = models.ForeignKey(Step, on_delete=models.CASCADE, related_name="adaptations")
-    attempt = models.ForeignKey(Attempt, on_delete=models.CASCADE, related_name="adaptations")
+    # The evidence behind the suggestion: an exercise attempt, or a technical interview (never both).
+    attempt = models.ForeignKey(Attempt, null=True, blank=True, on_delete=models.CASCADE, related_name="adaptations")
+    interview = models.ForeignKey(
+        "career.InterviewSession", null=True, blank=True, on_delete=models.CASCADE, related_name="adaptations"
+    )
     kind = models.CharField(max_length=24, choices=Kind)
     difficulty = models.CharField(max_length=300)
     rationale = models.TextField()

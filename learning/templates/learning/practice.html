@@ -22,14 +22,18 @@
       <p class="mt-1 text-sm text-zinc-700">{{ adaptation.rationale }}</p>
       <div class="mt-3 rounded-md bg-white/70 p-3 text-sm">
         <p class="eyebrow">Why — the evidence</p>
+        {% if adaptation.attempt %}
         <p class="mt-1 text-zinc-700">Your answer to “{{ adaptation.attempt.exercise.title }}” was assessed as <span class="font-medium">{{ adaptation.attempt.get_verdict_display|lower }}</span>{% if adaptation.attempt.misconception %}: {{ adaptation.attempt.misconception }}{% endif %}</p>
         <ul class="mt-1 space-y-0.5 text-xs text-zinc-600">{% for c in adaptation.attempt.criteria_results %}{% if c.result != "met" %}<li>✗ {{ c.criterion }} — {{ c.evidence }}</li>{% endif %}{% endfor %}</ul>
+        {% elif adaptation.interview %}
+        <p class="mt-1 text-zinc-700">From your <a class="underline" href="{% url 'career_interview' adaptation.interview_id %}#results">technical interview</a> of {{ adaptation.interview.created_at|date:"M j" }}. Interview answers show reasoning, not practice: answer an exercise to turn this into evidence.</p>
+        {% endif %}
       </div>
       {% if adaptation.kind == "remedial_step" %}<p class="mt-2 text-xs text-zinc-600">Adds “{{ adaptation.payload.title }}” ({{ adaptation.payload.effort_hours }} h) after this step. You will see the plan diff before it applies; progress is kept.</p>{% endif %}
     </div>
     <form method="post" action="{% url 'adaptation_decide' adaptation.pk %}" data-loading="Applying…" class="flex shrink-0 gap-2">{% csrf_token %}
       <button name="decision" value="dismiss" class="btn-ghost">Dismiss</button>
-      <button name="decision" value="accept" class="btn-primary">{% if adaptation.kind == "remedial_step" %}Review plan change{% elif adaptation.kind == "alternative_explanation" %}Get a new explanation{% elif adaptation.kind == "extra_exercise" %}Add a targeted exercise{% elif adaptation.kind == "prerequisite" %}Revisit prerequisite{% else %}Review the lesson{% endif %}</button>
+      <button name="decision" value="accept" class="btn-primary">{% if adaptation.kind == "remedial_step" %}Review plan change{% elif adaptation.kind == "alternative_explanation" %}Get a new explanation{% elif adaptation.kind == "extra_exercise" %}Add a targeted exercise{% elif adaptation.kind == "prerequisite" %}Revisit prerequisite{% elif adaptation.kind == "reassess" %}Plan a new interview{% else %}Review the lesson{% endif %}</button>
     </form>
   </div>
 </section>

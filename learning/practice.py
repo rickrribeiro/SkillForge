@@ -197,7 +197,8 @@ def remedial_proposal(adaptation: Adaptation):
                 steps.append({
                     "key": key, "title": data["title"], "kind": "foundation", "objective": data["objective"],
                     "skills": [k.key for k in s.skills.all()],
-                    "rationale": f"Added after an exercise showed difficulty with {adaptation.difficulty}. {adaptation.rationale}",
+                    "rationale": f"Added after {'a technical interview' if adaptation.interview_id else 'an exercise'} "
+                                 f"showed difficulty with {adaptation.difficulty}. {adaptation.rationale}",
                     "prerequisites": [s.key], "effort_hours": data["effort_hours"],
                     "outcome": data["objective"], "practice": data["practice"],
                     "completion_criteria": data["completion_criteria"], "same_meaning_as_current": False,
@@ -207,7 +208,7 @@ def remedial_proposal(adaptation: Adaptation):
     paths.validate_path_proposal(schema, path.analysis, min_steps=1)
     return paths.store_proposal(
         path.goal, path.analysis, path, schema, path.source,
-        f"Focused practice on {adaptation.difficulty} (from exercise evidence)",
+        f"Focused practice on {adaptation.difficulty} (from {'interview' if adaptation.interview_id else 'exercise'} evidence)",
     )
 
 
@@ -230,11 +231,11 @@ def decide(adaptation: Adaptation, accept: bool):
     match adaptation.kind:
         case Adaptation.Kind.ALTERNATIVE_EXPLANATION:
             attempt = adaptation.attempt
-            request = (
-                f"Difficulty observed in the exercise “{attempt.exercise.title}”: {adaptation.difficulty}. "
-                f"Suggested angle: {adaptation.rationale}"
-            )
-            return ("explanation", (request, attempt.misconception))
+            where = f"the exercise “{attempt.exercise.title}”" if attempt else "a technical interview"
+            request = f"Difficulty observed in {where}: {adaptation.difficulty}. Suggested angle: {adaptation.rationale}"
+            return ("explanation", (request, attempt.misconception if attempt else ""))
+        case Adaptation.Kind.REASSESS:
+            return ("reassess", adaptation)
         case Adaptation.Kind.EXTRA_EXERCISE:
             return ("exercise", adaptation.difficulty)
         case Adaptation.Kind.REMEDIAL_STEP:
