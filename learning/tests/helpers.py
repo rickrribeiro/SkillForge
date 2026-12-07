@@ -26,3 +26,29 @@ def lesson_payload(question="How do goroutines run concurrently?"):
         "central_question": question,
         "content_markdown": sections + "\n\n```go\ngo work()\n```\n\n> [!ANSWER] Because.\n",
     }
+
+
+def exercise_set(n=3):
+    return {"exercises": [
+        {"kind": kind, "title": f"Exercise {i}", "prompt_markdown": f"Explain thing {i}.",
+         "criteria": ["Explains blocking", "Mentions the receiver"], "hint": "Think about who waits.",
+         "reference_answer": f"SECRET-REFERENCE-{i}"}
+        for i, kind in zip(range(n), ["conceptual", "code_reading", "implementation"])
+    ]}
+
+
+def assessment(verdict="partial", action="extra_exercise", remedial=None):
+    met = "met" if verdict == "correct" else "partial"
+    return {
+        "verdict": verdict,
+        "criteria_results": [
+            {"criterion": "Explains blocking", "result": "met", "evidence": "says send waits"},
+            {"criterion": "Mentions the receiver", "result": met, "evidence": "receiver not named"},
+        ],
+        "feedback": "Good start.",
+        "misconception": "" if verdict == "correct" else "Thinks sends never block",
+        "difficulty": "" if verdict == "correct" else "unbuffered channel blocking",
+        "recommended_action": "none" if verdict == "correct" else action,
+        "action_rationale": "" if verdict == "correct" else "Partial grasp of blocking.",
+        "remedial_step": remedial,
+    }

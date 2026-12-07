@@ -175,6 +175,30 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D12. Evidence comes from assessed attempts whose condition the server decides
+
+- **When:** day 4
+- **Area:** data, pedagogy
+- **Context:** "step done" and "lesson read" say nothing about whether the learner can do the thing. Exercises must produce evidence that distinguishes understanding, application and autonomy, without letting a model's impression become a mastery score.
+- **Options considered:** a mastery percentage from the model; self-assessment; criterion-based assessment with conditions recorded by the server.
+- **Choice:** exercises carry explicit criteria and a hidden reference answer (sent to the page only after an explicit, confirmed reveal). Each attempt stores the answer, a per-criterion result with evidence, a verdict (correct / partial / gap / insufficient) and a condition set by the server: independent only for a first try without hint or solution; otherwise with hint, retry or solution seen. Validation rejects verdicts inconsistent with the criteria. Code is read, never executed, and the assessor is told not to claim otherwise.
+- **Why:** the previous project showed that completion, reading and self-reports inflate perceived mastery; only unaided, criterion-checked answers are trustworthy evidence, and the server, not the model, knows what the learner saw. Trade-off: a learner who peeks once loses independent evidence on that exercise.
+- **Agent's role:** the agent designed models, prompts (new), condition rules, validators and tests (hidden answer key, conditions, inconsistent verdicts, injection delimiting).
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
+### D13. Adaptations are single, evidence-linked suggestions; plan changes reuse the reviewed-proposal path
+
+- **When:** day 4
+- **Area:** pedagogy, architecture
+- **Context:** when an answer shows a difficulty, the journey should adapt, but small and understandable, without silently rewriting the plan.
+- **Options considered:** regenerate the whole plan after each assessment; a separate adaptation agent call; let the assessor recommend one action in the same call and apply it through existing mechanisms.
+- **Choice:** the assessor recommends at most one action (review, alternative explanation, extra targeted exercise, revisit prerequisite, or a short remedial step). It is shown with its evidence (verdict, unmet criteria, misconception) and only happens if the learner accepts. A remedial step becomes an ordinary plan proposal (current plan plus one step after the current one) and goes through the same diff and confirmation, so progress is preserved by construction.
+- **Why:** no extra call, every suggestion is traceable to an answer, and plan integrity rules stay in one place. Trade-off: one suggestion at a time; a new one supersedes an unanswered older one.
+- **Agent's role:** the agent proposed reusing `PathProposal` for remedial steps instead of a second mutation path and wrote the end-to-end test (gap → suggestion → diff → apply → progress kept).
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

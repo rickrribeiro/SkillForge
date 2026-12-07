@@ -272,7 +272,7 @@ def diff_against(base: LearningPath | None, proposal: PathProposalSchema) -> dic
 
 
 @transaction.atomic
-def _store_proposal(profile, analysis, base, proposal: PathProposalSchema, source, reason) -> PathProposal:
+def store_proposal(profile, analysis, base, proposal: PathProposalSchema, source, reason) -> PathProposal:
     profile.proposals.filter(applied_at__isnull=True, discarded_at__isnull=True).update(
         discarded_at=timezone.now()
     )
@@ -298,7 +298,7 @@ def propose_with_ai(profile: LearnerProfile, reason: str = "") -> PathProposal:
         user=profile.user,
         validate=lambda p: validate_path_proposal(p, analysis),
     )
-    return _store_proposal(profile, analysis, base, proposal, Source.AI, reason)
+    return store_proposal(profile, analysis, base, proposal, Source.AI, reason)
 
 
 FALLBACK_HOURS = {"gap": 6.0, "transferable": 3.0}
@@ -359,7 +359,7 @@ def propose_with_graph(profile: LearnerProfile, reason: str = "") -> PathProposa
         modules=[{"title": "Skills to learn", "objective": "Cover each gap from the analysis.", "steps": steps}],
     )
     validate_path_proposal(proposal, analysis, min_steps=1)
-    return _store_proposal(profile, analysis, base, proposal, Source.FALLBACK, reason)
+    return store_proposal(profile, analysis, base, proposal, Source.FALLBACK, reason)
 
 
 @transaction.atomic

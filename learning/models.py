@@ -23,3 +23,101 @@ class Lesson(models.Model):
 
     def __str__(self):
         return f"Lesson v{self.version}: {self.central_question}"
+
+
+class Exercise(models.Model):
+    class Kind(models.TextChoices):
+        CONCEPTUAL = "conceptual", "Conceptual question"
+        SCENARIO = "scenario", "Scenario analysis"
+        CODE_READING = "code_reading", "Code reading"
+        IMPLEMENTATION = "implementation", "Implementation"
+        DEBUGGING = "debugging", "Diagnose the problem"
+        DECISION = "decision", "Justify a decision"
+
+    # Kinds whose correct, unaided answer shows *application*, not only understanding.
+    APPLICATION_KINDS = {Kind.CODE_READING, Kind.IMPLEMENTATION, Kind.DEBUGGING}
+
+    step = models.ForeignKey(Step, on_delete=models.CASCADE, related_name="exercises")
+    order = models.PositiveSmallIntegerField(default=0)
+    kind = models.CharField(max_length=16, choices=Kind)
+    title = models.CharField(max_length=200)
+    prompt_markdown = models.TextField()
+    criteria = models.JSONField(default=list, help_text="What a good answer must show.")
+    hint = models.TextField(blank=True)
+    # Never sent to the page until the learner explicitly reveals it.
+    reference_answer = models.TextField()
+    focus = models.CharField(max_length=300, blank=True, help_text="Difficulty this exercise targets, if any.")
+    hint_revealed_at = models.DateTimeField(null=True, blank=True)
+    solution_revealed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_application(self) -> bool:
+        return self.kind in self.APPLICATION_KINDS
+
+
+class Attempt(models.Model):
+    """An immutable answer plus its assessment."""
+
+    class Condition(models.TextChoices):
+        INDEPENDENT = "independent", "Independent"
+        WITH_HINT = "with_hint", "With a hint"
+        RETRY = "retry", "Retry"
+        SOLUTION_SEEN = "solution_seen", "After seeing the solution"
+
+    class Verdict(models.TextChoices):
+        CORRECT = "correct", "Correct"
+        PARTIAL = "partial", "Partial understanding"
+        GAP = "gap", "Gap identified"
+        INSUFFICIENT = "insufficient", "Not enough evidence"
+
+    exercise = models.ForeignKey(Exercise, on_delete=models.CASCADE, related_name="attempts")
+    answer = models.TextField()
+    condition = models.CharField(max_length=14, choices=Condition)
+    verdict = models.CharField(max_length=12, choices=Verdict)
+    criteria_results = models.JSONField(default=list)  # [{criterion, result: met|partial|not_met, evidence}]
+    feedback = models.TextField()
+    misconception = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def counts_as_independent_evidence(self) -> bool:
+        return self.condition == self.Condition.INDEPENDENT and self.verdict == self.Verdict.CORRECT
+
+
+class Adaptation(models.Model):
+    """A small, evidence-based change the system proposes; applied only if the learner accepts."""
+
+    class Kind(models.TextChoices):
+        REVIEW = "review", "Targeted review"
+        ALTERNATIVE_EXPLANATION = "alternative_explanation", "Alternative explanation"
+        EXTRA_EXERCISE = "extra_exercise", "Extra exercise"
+        PREREQUISITE = "prerequisite", "Revisit a prerequisite"
+        REMEDIAL_STEP = "remedial_step", "Add a focused step to the plan"
+
+    class Status(models.TextChoices):
+        PROPOSED = "proposed", "Proposed"
+        ACCEPTED = "accepted", "Accepted"
+        DISMISSED = "dismissed", "Dismissed"
+
+    step = models.ForeignKey(Step, on_delete=models.CASCADE, related_name="adaptations")
+    attempt = models.ForeignKey(Attempt, on_delete=models.CASCADE, related_name="adaptations")
+    kind = models.CharField(max_length=24, choices=Kind)
+    difficulty = models.CharField(max_length=300)
+    rationale = models.TextField()
+    payload = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=10, choices=Status, default=Status.PROPOSED)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
