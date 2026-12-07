@@ -6,9 +6,9 @@ from django.views.decorators.http import require_POST
 
 from ai.engine import ai_available
 from ai.errors import AIError, ValidationFailed
-from ai.locks import AlreadyRunning, running, single_flight, tell_busy
-from learning import cards, practice, services, state
-from learning.models import Adaptation, Exercise, Explanation, Flashcard, Review
+from ai.locks import AlreadyRunning, running, single_flight, tell_busy, touch
+from learning import cards, practice, review, services, state
+from learning.models import Adaptation, Exercise, Explanation, Flashcard, Lesson, LessonReview, Review, ReviewFinding
 from learning.rendering import render_markdown
 from planning import paths
 from planning.gaps import current_analysis
@@ -427,3 +427,123 @@ def knowledge_graph(analysis, path) -> dict:
         if p.skill_id in nodes and p.requires_id in nodes:
             edges.append({"from": p.requires_id, "to": p.skill_id, "kind": "prerequisite"})
     return {"nodes": list(nodes.values()), "edges": edges}
+
+
+# --- lesson review center -----------------------------------------------------------
+
+
+def _review_context(request, step):
+    lesson = services.current_lesson(step)
+    reviews = list(
+        LessonReview.objects.filter(lesson__step__in=step.lineage())
+        .select_related("lesson")
+        .prefetch_related("findings")
+    )
+    open_findings = [
+        f for r in reviews for f in r.findings.all()
+        if f.status == ReviewFinding.Status.OPEN and lesson and review.is_current_for(f, lesson)
+    ]
+    clashes = review.conflicts(open_findings, lesson.content_markdown) if lesson else {}
+    rows = []
+    for r in reviews:
+        findings = []
+        for f in r.findings.all():
+            applicable = bool(lesson) and review.is_current_for(f, lesson)
+            findings.append({
+                "f": f,
+                "applicable": applicable,
+                "conflicts": clashes.get(f.pk, []),
+                "preview": render_markdown(f.content_markdown) if f.content_markdown else "",
+            })
+        rows.append({"review": r, "specialist": review.SPECIALISTS.get(r.specialist), "findings": findings,
+                     "current": bool(lesson) and r.lesson_id in {v.pk for v in review.lineage_of(lesson)}})
+    return {
+        "goal": step.path.goal,
+        "step": step,
+        "lesson": lesson,
+        "rows": rows,
+        "specialists": review.SPECIALISTS.values(),
+        "ai_ready": ai_available(),
+        "in_flight": running(f"review:{step.pk}"),
+        "versions": list(Lesson.objects.filter(step__in=step.lineage()).order_by("-version")),
+    }
+
+
+@login_required
+def review_center(request, pk):
+    step = own_step(request, pk)
+    return render(request, "learning/review.html", _review_context(request, step))
+
+
+@login_required
+@require_POST
+def review_run(request, pk):
+    step = own_step(request, pk)
+    lesson = services.current_lesson(step)
+    chosen = [k for k in request.POST.getlist("specialist") if k in review.SPECIALISTS]
+    if not lesson or not chosen:
+        messages.error(request, "Generate the masterclass and choose at least one specialist.")
+        return redirect("review_center", pk=step.pk)
+    rerun = request.POST.get("rerun") == "1"
+    done, reused, failed = [], [], []
+    key = f"review:{step.pk}"
+    try:
+        with single_flight(key, f"Reviewing this masterclass ({', '.join(chosen)})"):
+            for name in chosen:  # sequential and independent: every specialist reads the same version
+                label = review.SPECIALISTS[name].label
+                if not rerun and review.latest_review(lesson, name):
+                    reused.append(label)
+                    continue
+                try:
+                    review.run_review(lesson, name, user=request.user)
+                    done.append(label)
+                except AIError as exc:
+                    review.record_failure(lesson, name, exc)
+                    failed.append(f"{label} ({exc.user_message})")
+                touch(key)
+    except AlreadyRunning as exc:
+        tell_busy(request, exc)
+        return redirect("review_center", pk=step.pk)
+    if done:
+        messages.success(request, f"Review finished: {', '.join(done)}. Nothing in the lesson changes until you apply a proposal.")
+    if reused:
+        messages.info(request, f"Already reviewed this version, results reused: {', '.join(reused)}. Tick “Run again” for a fresh review.")
+    if failed:
+        messages.error(request, "Some reviews failed and were not stored as results: " + "; ".join(failed)
+                       + ". The lesson and the other reviews are unchanged.")
+    return redirect("review_center", pk=step.pk)
+
+
+@login_required
+@require_POST
+def review_decide(request, pk):
+    step = own_step(request, pk)
+    ids = [int(i) for i in request.POST.getlist("finding") if i.isdigit()]
+    action = request.POST.get("action")
+    if action == "reject":
+        count = review.reject(step, ids)
+        messages.info(request, f"{count} proposal(s) rejected. The lesson is unchanged.")
+        return redirect("review_center", pk=step.pk)
+    try:
+        new = review.apply(step, ids, confirm_remove=request.POST.get("confirm_remove") == "1")
+    except review.CannotApply as exc:
+        messages.error(request, f"Nothing was applied: {exc}")
+        return redirect("review_center", pk=step.pk)
+    messages.success(request, f"Lesson v{new.version} created from v{new.based_on.version} with {new.focus.removeprefix('Review edits: ')}. "
+                     "The previous version is kept and can be restored. Exercises, answers and progress are unchanged.")
+    if ReviewFinding.objects.filter(applied_to=new, affects_exercises=True).exists():
+        messages.warning(request, "At least one applied change may affect this step's exercises or criteria: check them in Practice.")
+    return redirect("review_center", pk=step.pk)
+
+
+@login_required
+@require_POST
+def review_undo(request, pk):
+    step = own_step(request, pk)
+    try:
+        restored = review.undo(step)
+    except review.CannotApply as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Lesson v{restored.version} is current again; its proposals are open again.")
+    return redirect("review_center", pk=step.pk)

@@ -54,12 +54,14 @@ class InFlight(models.Model):
     """One running AI generation per key (e.g. "lesson:12"), shared by every request and process.
 
     Prevents duplicate generations from double submits, reloads or a second tab.
-    A row older than the AI timeout is treated as abandoned.
+    A row is abandoned when it is older than any task timeout, or when the
+    process that took it no longer exists (the server was stopped or crashed).
     """
 
     key = models.CharField(max_length=80, unique=True)
     label = models.CharField(max_length=120)
     started_at = models.DateTimeField(auto_now_add=True)
+    pid = models.PositiveIntegerField(default=0, help_text="Process holding the guard; 0 if unknown.")
 
     def __str__(self):
         return self.key

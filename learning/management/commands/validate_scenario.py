@@ -1,6 +1,9 @@
 """Run one complete synthetic scenario against the real AI and export every artifact.
 
-Usage: uv run python manage.py validate_scenario
+Usage: uv run python manage.py validate_scenario [--until-plan]
+
+``--until-plan`` stops after the interview, gap analysis and learning path
+(three agents), for checking planning changes without regenerating lessons.
 
 Artifacts go to var/validation/<timestamp>/ (git-ignored). The synthetic learner's
 interview answers and the partially correct exercise answer are written by the
@@ -49,7 +52,11 @@ class PersonaAnswer(BaseModel):
 class Command(BaseCommand):
     help = "Run the synthetic Node.js → Go scenario with the real AI and export artifacts."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--until-plan", action="store_true", help="Stop after the learning path.")
+
     def handle(self, *args, **options):
+        self.until_plan = options["until_plan"]
         self.started = timezone.now()
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         self.out = Path(settings.VAR_DIR) / "validation" / stamp
@@ -91,6 +98,8 @@ class Command(BaseCommand):
         proposal = paths.propose_with_ai(profile)
         path = paths.apply_proposal(proposal)
         self.write("04-learning-path.md", self.path_md(path, profile))
+        if self.until_plan:
+            return
 
         # Masterclass for a foundational unit teaching a real gap
         gap_ids = set(analysis.required.filter(status="gap").values_list("skill_id", flat=True))
@@ -294,6 +303,19 @@ class Command(BaseCommand):
             path.overview,
             "",
             f"**Total effort:** {est.total_hours} h · **Duration estimate:** {est.weeks_low}–{est.weeks_high} weeks at {est.weekly_hours} h/week (computed by code)",
+            "",
+        ]
+        required = list(path.analysis.required.select_related("skill"))
+        taught = {k.pk for s in path.steps.prefetch_related("skills") for k in s.skills.all()}
+        uncovered = [r.skill.name for r in required if r.status != "known" and r.skill_id not in taught]
+        lines += [
+            "## Shape (computed by code)",
+            "",
+            f"- Modules: {path.modules.count()} · steps: {path.steps.count()} · "
+            f"kinds: {', '.join(f'{k} {n}' for k, n in sorted(__import__('collections').Counter(path.steps.values_list('kind', flat=True)).items()))}",
+            f"- Required skills: {len(required)} ({sum(r.status == 'gap' for r in required)} gap, "
+            f"{sum(r.status == 'transferable' for r in required)} transferable, {sum(r.status == 'known' for r in required)} known)",
+            f"- Gap/transferable skills not taught by any step: {', '.join(uncovered) or 'none'}",
             "",
         ]
         for module in path.modules.all():

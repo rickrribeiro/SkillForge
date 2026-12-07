@@ -3,5 +3,6 @@
   <a href="{% url 'study' step.pk %}" class="-mb-px border-b-2 px-3 py-2 {% if name == 'study' %}border-ink font-medium text-ink{% else %}border-transparent text-stone-500 hover:text-ink{% endif %}">Masterclass</a>
   <a href="{% url 'practice' step.pk %}" class="-mb-px border-b-2 px-3 py-2 {% if name == 'practice' %}border-ink font-medium text-ink{% else %}border-transparent text-stone-500 hover:text-ink{% endif %}">Practice{% if step.exercises.exists %} <span class="text-stone-400">·</span>{% endif %}</a>
   <a href="{% url 'tutor' step.pk %}" class="-mb-px border-b-2 px-3 py-2 {% if name == 'tutor' %}border-ink font-medium text-ink{% else %}border-transparent text-stone-500 hover:text-ink{% endif %}">Tutor</a>
+  <a href="{% url 'review_center' step.pk %}" class="-mb-px border-b-2 px-3 py-2 {% if name == 'review_center' %}border-ink font-medium text-ink{% else %}border-transparent text-stone-500 hover:text-ink{% endif %}">Review</a>
   {% endwith %}
 </nav>

@@ -1,5 +1,6 @@
 """Single-flight guard for slow AI work, stored in the database (no extra infrastructure)."""
 
+import os
 from contextlib import contextmanager
 from datetime import timedelta
 
@@ -17,17 +18,42 @@ class AlreadyRunning(Exception):
         super().__init__(running.label)
 
 
+def _alive(pid: int) -> bool:
+    if not pid:
+        return True  # unknown owner: only the age rule applies
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def clear_abandoned(key: str | None = None) -> int:
+    """Delete guards that are too old or whose process is gone. Returns how many were removed."""
+    rows = InFlight.objects.all() if key is None else InFlight.objects.filter(key=key)
+    dead = [r.pk for r in rows if r.started_at < timezone.now() - STALE_AFTER or not _alive(r.pid)]
+    return InFlight.objects.filter(pk__in=dead).delete()[0] if dead else 0
+
+
 def _fresh():
+    clear_abandoned()
     return InFlight.objects.filter(started_at__gte=timezone.now() - STALE_AFTER)
+
+
+def touch(key: str) -> None:
+    """Heartbeat for long multi-call work (e.g. a full lesson review), so it is not taken for abandoned."""
+    InFlight.objects.filter(key=key, pid=os.getpid()).update(started_at=timezone.now())
 
 
 @contextmanager
 def single_flight(key: str, label: str):
     """Run the block only if no request is already running ``key``; raise AlreadyRunning otherwise."""
-    InFlight.objects.filter(key=key, started_at__lt=timezone.now() - STALE_AFTER).delete()
+    clear_abandoned(key)
     try:
         with transaction.atomic():
-            row = InFlight.objects.create(key=key, label=label)
+            row = InFlight.objects.create(key=key, label=label, pid=os.getpid())
     except IntegrityError:
         running = _fresh().filter(key=key).first() or InFlight(key=key, label=label, started_at=timezone.now())
         raise AlreadyRunning(running)

@@ -9,6 +9,7 @@ recoverable failures, semantic validation with one corrective retry, and an
 
 import json
 import logging
+import re
 import time
 from collections import deque
 from collections.abc import Callable
@@ -42,12 +43,23 @@ class Engine(Protocol):
 # --- prompts ---------------------------------------------------------------
 
 
+INCLUDE = re.compile(r"^\{\{include ([a-z_]+)\}\}$", re.M)
+
+
 @cache
 def load_prompt(task: str) -> tuple[str, str]:
-    """Return (version, text). Files start with a ``version: N`` line."""
+    """Return (version, text). Files start with a ``version: N`` line.
+
+    A line ``{{include name}}`` inserts another prompt file (a contract shared by
+    several tasks); its version is appended: ``1+2`` is task v1 with include v2.
+    """
     raw = (PROMPTS_DIR / f"{task}.md").read_text()
     first, _, body = raw.partition("\n")
     version = first.removeprefix("version:").strip() if first.startswith("version:") else "0"
+    for name in INCLUDE.findall(body):
+        included_version, included = load_prompt(name)
+        body = body.replace(f"{{{{include {name}}}}}", included)
+        version += f"+{included_version}"
     return version, body.strip()
 
 

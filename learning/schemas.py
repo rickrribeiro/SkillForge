@@ -68,3 +68,23 @@ class CardDraft(BaseModel):
 
 class CardSet(BaseModel):
     cards: list[CardDraft]
+
+
+class ReviewFindingDraft(BaseModel):
+    category: str = Field(description="Short category within your specialty, e.g. 'mechanism accuracy', 'cognitive load'.")
+    severity: Literal["critical", "important", "improvement"]
+    section: str = Field(description="Heading of the affected section, copied exactly.")
+    evidence: str = Field(description="An exact quote from the lesson showing the issue (or the passage the addition supports).")
+    problem: str
+    rationale: str = Field(description="Why this is a problem for this learner, specifically.")
+    proposal: str = Field(description="The improvement, in one or two sentences.")
+    operation: Literal["insert_before_section", "insert_after_section", "replace", "remove", "recommend"]
+    anchor: str = Field(description="For section operations: the exact heading line. For replace/remove: an exact, unique passage. Empty for recommend.")
+    content_markdown: str = Field(description="New Markdown for inserts and replacements. Empty for remove and recommend.")
+    verification: Literal["not_needed", "needs_external_check", "version_dependent", "possibly_outdated"]
+    affects_exercises: bool = Field(description="True if the change could make an exercise, criterion or answer of this step wrong.")
+
+
+class ReviewDraft(BaseModel):
+    summary: str = Field(description="Two or three sentences: your overall judgement in your specialty.")
+    findings: list[ReviewFindingDraft] = Field(description="Zero or more findings. Zero is a valid result.")

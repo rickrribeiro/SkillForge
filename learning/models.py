@@ -16,6 +16,10 @@ class Lesson(models.Model):
     )
     prompt_version = models.CharField(max_length=20, blank=True)
     model = models.CharField(max_length=100, blank=True)
+    based_on = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Set when this version was composed from another by applying accepted review proposals.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -205,3 +209,82 @@ class Review(models.Model):
 
     class Meta:
         ordering = ["-reviewed_at"]
+
+
+class LessonReview(models.Model):
+    """One specialist's review of one exact lesson version. Findings are proposals, never edits."""
+
+    class Status(models.TextChoices):
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="reviews")
+    specialist = models.CharField(max_length=20)
+    status = models.CharField(max_length=10, choices=Status)
+    summary = models.TextField(blank=True)
+    failure = models.CharField(max_length=300, blank=True)
+    prompt_version = models.CharField(max_length=20, blank=True)
+    model = models.CharField(max_length=100, blank=True)
+    input_tokens = models.PositiveIntegerField(null=True, blank=True)
+    output_tokens = models.PositiveIntegerField(null=True, blank=True)
+    duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class ReviewFinding(models.Model):
+    class Severity(models.TextChoices):
+        CRITICAL = "critical", "Critical"
+        IMPORTANT = "important", "Important"
+        IMPROVEMENT = "improvement", "Improvement"
+
+    class Operation(models.TextChoices):
+        INSERT_BEFORE = "insert_before_section", "Insert before section"
+        INSERT_AFTER = "insert_after_section", "Insert after section"
+        REPLACE = "replace", "Replace passage"
+        REMOVE = "remove", "Remove passage"
+        RECOMMEND = "recommend", "Recommendation only"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        APPLIED = "applied", "Applied"
+        REJECTED = "rejected", "Rejected"
+        INVALID = "invalid", "Not applicable"
+
+    review = models.ForeignKey(LessonReview, on_delete=models.CASCADE, related_name="findings")
+    ref = models.CharField(max_length=10)
+    category = models.CharField(max_length=60)
+    severity = models.CharField(max_length=12, choices=Severity)
+    section = models.CharField(max_length=300, blank=True)
+    evidence = models.TextField(blank=True)
+    evidence_found = models.BooleanField(default=True)
+    problem = models.TextField()
+    rationale = models.TextField(blank=True)
+    proposal = models.TextField(blank=True)
+    operation = models.CharField(max_length=24, choices=Operation)
+    anchor = models.TextField(blank=True)
+    content_markdown = models.TextField(blank=True)
+    verification = models.CharField(max_length=24, blank=True)
+    affects_exercises = models.BooleanField(default=False)
+    status = models.CharField(max_length=10, choices=Status, default=Status.OPEN)
+    invalid_reason = models.CharField(max_length=300, blank=True)
+    applied_to = models.ForeignKey(Lesson, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["review", "id"]
+
+    VERIFICATION_LABELS = {
+        "needs_external_check": "Needs external check",
+        "version_dependent": "Version-dependent",
+        "possibly_outdated": "Possibly outdated",
+    }
+
+    @property
+    def changes_lesson(self) -> bool:
+        return self.operation != self.Operation.RECOMMEND
+
+    @property
+    def verification_label(self) -> str:
+        return self.VERIFICATION_LABELS.get(self.verification, "")

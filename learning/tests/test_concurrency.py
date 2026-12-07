@@ -28,6 +28,24 @@ class SingleFlightTests(TestCase):
         with single_flight("lesson:1", "Writing"):
             pass
 
+    def test_guard_of_a_crashed_process_is_recovered_at_once(self):
+        import subprocess
+        import sys
+
+        dead = subprocess.run([sys.executable, "-c", "import os; print(os.getpid())"], capture_output=True, text=True)
+        InFlight.objects.create(key="lesson:1", label="Writing", pid=int(dead.stdout))  # fresh, but its process is gone
+        with single_flight("lesson:1", "Writing"):
+            pass
+        self.assertFalse(InFlight.objects.exists())
+
+    def test_guard_of_a_live_process_still_blocks(self):
+        import os
+
+        InFlight.objects.create(key="lesson:1", label="Writing", pid=os.getppid())
+        with self.assertRaises(AlreadyRunning):
+            with single_flight("lesson:1", "Writing"):
+                pass
+
 
 @override_settings(SKILLFORGE_AI_ENGINE="fake")
 class DuplicateRequestTests(TestCase):
