@@ -25,6 +25,30 @@ class Lesson(models.Model):
         return f"Lesson v{self.version}: {self.central_question}"
 
 
+class Explanation(models.Model):
+    """A focused complementary explanation of one difficulty. It never replaces the lesson."""
+
+    class Source(models.TextChoices):
+        LEARNER = "learner", "Asked by you"
+        ADAPTATION = "adaptation", "From exercise evidence"
+
+    step = models.ForeignKey(Step, on_delete=models.CASCADE, related_name="explanations")
+    lesson = models.ForeignKey(Lesson, null=True, on_delete=models.SET_NULL, related_name="explanations")
+    source = models.CharField(max_length=12, choices=Source, default=Source.LEARNER)
+    request = models.TextField(help_text="The concept, passage or difficulty the learner asked about.")
+    title = models.CharField(max_length=200)
+    content_markdown = models.TextField()
+    prompt_version = models.CharField(max_length=20, blank=True)
+    model = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+
 class Exercise(models.Model):
     class Kind(models.TextChoices):
         CONCEPTUAL = "conceptual", "Conceptual question"

@@ -5,6 +5,7 @@ from learning import views
 urlpatterns = [
     path("steps/<int:pk>/", views.study, name="study"),
     path("steps/<int:pk>/lesson/", views.lesson_generate, name="lesson_generate"),
+    path("steps/<int:pk>/explain/", views.explanation_generate, name="explanation_generate"),
     path("steps/<int:pk>/practice/", views.practice_page, name="practice"),
     path("steps/<int:pk>/practice/generate/", views.practice_generate, name="practice_generate"),
     path("exercises/<int:pk>/answer/", views.exercise_answer, name="exercise_answer"),

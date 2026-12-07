@@ -6,6 +6,11 @@ class LessonDraft(BaseModel):
     content_markdown: str = Field(description="The full masterclass in Markdown.")
 
 
+class ExplanationDraft(BaseModel):
+    title: str = Field(description="Short title naming the difficulty addressed.")
+    content_markdown: str = Field(description="The complementary explanation in Markdown.")
+
+
 from typing import Literal  # noqa: E402
 
 

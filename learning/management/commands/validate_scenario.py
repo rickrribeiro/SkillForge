@@ -150,10 +150,14 @@ class Command(BaseCommand):
                 lines += ["Plan change proposed (reviewed diff):", "```json", json.dumps(value.diff, indent=2), "```"]
                 path = paths.apply_proposal(value)
                 lines.append(f"Applied as plan v{path.version}.")
-            elif kind == "lesson":
-                new = services.generate_lesson(step, focus=value)
-                lines.append(f"New explanation generated (lesson v{new.version}); see 09-alternative-lesson.md.")
-                self.write("09-alternative-lesson.md", self.lesson_md(step, new))
+            elif kind == "explanation":
+                ask, misconception = value
+                extra = services.generate_explanation(step, ask, source="adaptation", misconception=misconception)
+                lines.append("Complementary explanation added (the lesson is unchanged); see 09-explanation.md.")
+                self.write("09-explanation.md", "\n".join([
+                    f"# {extra.title}", "", f"_Complement to lesson v{lesson.version}. Request:_ {extra.request}", "",
+                    extra.content_markdown,
+                ]))
             elif kind == "exercise":
                 extra = practice.generate_exercises(step, focus=value, count=1)
                 lines.append("Targeted exercise added:")

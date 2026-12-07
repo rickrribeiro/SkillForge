@@ -208,7 +208,11 @@ def remedial_proposal(adaptation: Adaptation):
 
 
 def decide(adaptation: Adaptation, accept: bool):
-    """Returns what the view should do next: ('lesson', focus) | ('exercise', focus) | ('proposal', proposal) | ('step', step) | None."""
+    """Returns what the view should do next.
+
+    ('explanation', (request, misconception)) | ('exercise', focus) | ('proposal', proposal) | ('step', step) | None.
+    Accepting never counts as evidence: only a later correct answer resolves the difficulty.
+    """
     adaptation.status = Adaptation.Status.ACCEPTED if accept else Adaptation.Status.DISMISSED
     adaptation.decided_at = timezone.now()
     adaptation.save(update_fields=["status", "decided_at"])
@@ -216,7 +220,12 @@ def decide(adaptation: Adaptation, accept: bool):
         return None
     match adaptation.kind:
         case Adaptation.Kind.ALTERNATIVE_EXPLANATION:
-            return ("lesson", f"Difficulty observed in an exercise: {adaptation.difficulty}. {adaptation.attempt.misconception}")
+            attempt = adaptation.attempt
+            request = (
+                f"Difficulty observed in the exercise “{attempt.exercise.title}”: {adaptation.difficulty}. "
+                f"Suggested angle: {adaptation.rationale}"
+            )
+            return ("explanation", (request, attempt.misconception))
         case Adaptation.Kind.EXTRA_EXERCISE:
             return ("exercise", adaptation.difficulty)
         case Adaptation.Kind.REMEDIAL_STEP:

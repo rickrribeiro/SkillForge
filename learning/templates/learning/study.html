@@ -31,14 +31,49 @@
       </div>
       <div class="lesson">{{ lesson_html }}</div>
 
-      <section class="mt-12 rounded-lg border border-stone-200 bg-white p-5">
-        <h2 class="h2">Did this land?</h2>
-        <p class="muted">If something did not click, ask for a different explanation. The current version stays in history.</p>
-        <form method="post" action="{% url 'lesson_generate' step.pk %}" data-loading="Writing a new explanation…" class="mt-3 flex flex-col gap-2 sm:flex-row">{% csrf_token %}
-          <input name="focus" class="input" required placeholder="e.g. I don't get why unbuffered channels block — explain with a different analogy">
-          <button class="btn-outline shrink-0" {% if not ai_ready %}disabled{% endif %}>Explain differently</button>
+      {% if explanations %}
+      <section class="mt-12 space-y-4" aria-labelledby="explanations-title">
+        <h2 id="explanations-title" class="h2">Complementary explanations</h2>
+        {% for e, html in explanations %}
+        <details id="explanation-{{ e.pk }}" class="rounded-lg border border-stone-200 bg-white" {% if forloop.last %}open{% endif %}>
+          <summary class="cursor-pointer px-5 py-3">
+            <span class="font-medium text-ink">{{ e.title }}</span>
+            <span class="ml-2 font-mono text-[11px] text-stone-400">{{ e.get_source_display|lower }} · {{ e.created_at|date:"M j, H:i" }}{% if e.lesson and e.lesson.version != lesson.version %} · for lesson v{{ e.lesson.version }}{% endif %}</span>
+            <p class="mt-1 text-xs text-stone-500">You asked: “{{ e.request|truncatechars:160 }}”</p>
+          </summary>
+          <div class="lesson border-t border-stone-100 px-5 py-4">{{ html }}</div>
+        </details>
+        {% endfor %}
+      </section>
+      {% endif %}
+
+      {% if retry_exercise %}
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ember-500/30 bg-ember-50 px-5 py-4 text-sm">
+        <p class="text-zinc-800">Your last answer to <span class="font-medium">“{{ retry_exercise.title }}”</span> did not show this yet. After reading, answer it again: that is what counts as evidence.</p>
+        <a href="{% url 'practice' step.pk %}#exercise-{{ retry_exercise.pk }}" class="btn-outline btn-sm">Answer again</a>
+      </div>
+      {% endif %}
+
+      <section id="explain" class="mt-6 rounded-lg border border-stone-200 bg-white p-5">
+        <h2 class="h2">Something did not click?</h2>
+        <p class="muted">Ask about one concept, paste a passage, or describe the difficulty. You get a short explanation from another angle, added next to the lesson; the lesson itself stays as it is.</p>
+        <form method="post" action="{% url 'explanation_generate' step.pk %}" data-loading="Explaining…" class="mt-3 space-y-2">{% csrf_token %}
+          <label for="explain-request" class="sr-only">What is unclear</label>
+          <textarea id="explain-request" name="request" rows="3" class="input" required maxlength="2000" placeholder="e.g. Why does the client get context.Canceled before PostgreSQL has stopped the query?">{{ explain_draft }}</textarea>
+          <div class="flex items-center justify-between gap-3">
+            <p data-loading-hint hidden class="text-xs text-stone-500">Usually 20–60 seconds. Keep this tab open; asking again while it runs is ignored.</p>
+            <button class="btn-outline ml-auto shrink-0" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>Explain this differently</button>
+          </div>
         </form>
-        <p data-loading-hint hidden class="mt-2 text-xs text-stone-500">A full masterclass takes 1–3 minutes.</p>
+        <details class="mt-5 border-t border-stone-100 pt-4 text-sm">
+          <summary class="cursor-pointer text-stone-500">Rewrite the whole masterclass instead</summary>
+          <p class="muted mt-2">Generates a new full version (1–3 minutes). The current one stays in history; complementary explanations remain linked to the version they were written for.</p>
+          <form method="post" action="{% url 'lesson_generate' step.pk %}" data-loading="Rewriting the masterclass…" class="mt-3 flex flex-col gap-2 sm:flex-row">{% csrf_token %}
+            <label for="lesson-focus" class="sr-only">Angle for the new version</label>
+            <input id="lesson-focus" name="focus" class="input" required placeholder="What should the new version do differently?">
+            <button class="btn-ghost shrink-0" {% if not ai_ready %}disabled{% endif %}>Rewrite masterclass</button>
+          </form>
+        </details>
       </section>
     {% else %}
       <div class="panel-pad py-12 text-center">
@@ -92,6 +127,9 @@
 <script>
   mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral", flowchart: { htmlLabels: false }, fontFamily: "Inter, system-ui, sans-serif" });
   mermaid.run({ querySelector: ".lesson pre.mermaid", suppressErrors: true }).catch(() => {});
+  document.querySelectorAll("details[id^=explanation-]").forEach((d) => d.addEventListener("toggle", () => {
+    if (d.open) mermaid.run({ nodes: d.querySelectorAll("pre.mermaid:not([data-processed])"), suppressErrors: true }).catch(() => {});
+  }));
 </script>
 {% endif %}
 {% endblock %}

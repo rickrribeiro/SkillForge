@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 from ai.engine import ai_available
 from ai.errors import AIError, ValidationFailed
 from learning import practice, services, state
-from learning.models import Adaptation, Exercise
+from learning.models import Adaptation, Exercise, Explanation
 from learning.rendering import render_markdown
 from planning import paths
 from planning.gaps import current_analysis
@@ -21,6 +21,15 @@ def own_step(request, pk) -> Step:
     )
     request.goal = step.path.goal
     return step
+
+
+def state_retry_exercise(step):
+    """The latest exercise on this step whose last answer is not correct yet, if any."""
+    for exercise in practice.exercises_for(step).prefetch_related("attempts").order_by("-order"):
+        latest = exercise.attempts.first()
+        if latest and latest.verdict != "correct":
+            return exercise
+    return None
 
 
 @login_required
@@ -44,6 +53,12 @@ def study(request, pk):
             "next_step": paths.next_step(path) if path.is_active else None,
             "ai_ready": ai_available(),
             "notes": [n for s in step.lineage() for n in s.notes.all()],
+            "explanations": [
+                (e, render_markdown(e.content_markdown))
+                for e in Explanation.objects.filter(step__in=step.lineage()).order_by("created_at")
+            ],
+            "explain_draft": request.session.pop(f"explain-draft-{step.pk}", ""),
+            "retry_exercise": state_retry_exercise(step),
         },
     )
 
@@ -63,6 +78,24 @@ def lesson_generate(request, pk):
             paths.set_status(step, Step.Status.IN_PROGRESS)
         messages.success(request, "Your masterclass is ready." if not focus else "New explanation ready. The previous version is kept.")
     return redirect("study", pk=step.pk)
+
+
+@login_required
+@require_POST
+def explanation_generate(request, pk):
+    step = own_step(request, pk)
+    ask = request.POST.get("request", "").strip()[:2000]
+    if not ask:
+        messages.error(request, "Say what is unclear: a concept, a passage you paste, or a question.")
+        return redirect("study", pk=step.pk)
+    try:
+        explanation = services.generate_explanation(step, ask)
+    except AIError as exc:
+        messages.error(request, f"The explanation could not be generated: {exc.user_message} Your question is kept below.")
+        request.session[f"explain-draft-{step.pk}"] = ask
+        return redirect(reverse("study", args=[step.pk]) + "#explain")
+    messages.success(request, "Explanation added next to the lesson. The lesson itself did not change.")
+    return redirect(reverse("study", args=[step.pk]) + f"#explanation-{explanation.pk}")
 
 
 # --- practice and assessment (E4, E5) -------------------------------------------
@@ -157,10 +190,14 @@ def adaptation_decide(request, pk):
         return redirect("practice", pk=step.pk)
     kind, value = outcome
     try:
-        if kind == "lesson":
-            services.generate_lesson(step, focus=value)
-            messages.success(request, "A new explanation targeting your difficulty is ready.")
-            return redirect("study", pk=step.pk)
+        if kind == "explanation":
+            ask, misconception = value
+            explanation = services.generate_explanation(
+                step, ask, source=Explanation.Source.ADAPTATION, misconception=misconception
+            )
+            messages.success(request, "A focused explanation was added next to the lesson. "
+                             "Answer the exercise again afterwards: reading it is not evidence on its own.")
+            return redirect(reverse("study", args=[step.pk]) + f"#explanation-{explanation.pk}")
         if kind == "exercise":
             practice.generate_exercises(step, focus=value, count=1)
             messages.success(request, "A new exercise targeting your difficulty was added.")
