@@ -51,13 +51,24 @@ class LessonTests(TestCase):
         FakeEngine.script(lesson_payload())
         self.client.post(reverse("lesson_generate", args=[self.step.pk]))
         lesson = Lesson.objects.get()
-        self.assertEqual(lesson.prompt_version, "1")
-        # Context slice: earlier steps listed as taught, later ones only named.
+        self.assertEqual(lesson.prompt_version, "2")
+        # Context slice: earlier steps with their real state (not assumed mastered), later ones only named.
         sent = FakeEngine.calls[-1]["input"]
-        self.assertIn("Go Basics: Objective of go-basics", sent)
+        self.assertIn("Go Basics: Objective of go-basics [to do, no lesson yet, no assessed answer]", sent)
         self.assertContains(self.client.get(reverse("study", args=[self.step.pk])), "How do goroutines run")
         self.step.refresh_from_db()
         self.assertEqual(self.step.status, Step.Status.IN_PROGRESS)
+
+    def test_next_lesson_sees_earlier_progress_and_libraries(self):
+        basics = self.path.steps.get(key="go-basics")
+        paths.set_status(basics, Step.Status.DONE)
+        Lesson.objects.create(step=basics, version=1, central_question="Q", is_current=True,
+                              content_markdown='```go\nimport "github.com/jackc/pgx/v5"\n```')
+        FakeEngine.script(lesson_payload())
+        self.client.post(reverse("lesson_generate", args=[self.step.pk]))
+        sent = FakeEngine.calls[-1]["input"]
+        self.assertIn("[done, lesson generated, no assessed answer]", sent)
+        self.assertIn("- github.com/jackc/pgx/v5", sent)
 
     def test_shallow_lesson_gets_one_corrective_retry(self):
         FakeEngine.script({"central_question": "Q", "content_markdown": "Too short."}, lesson_payload())

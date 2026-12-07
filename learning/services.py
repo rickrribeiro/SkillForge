@@ -6,7 +6,7 @@ from django.db import transaction
 
 from ai.engine import get_engine, load_prompt, run_task
 from ai.errors import ValidationFailed
-from learning.models import Exercise, Explanation, Lesson, TutorMessage
+from learning.models import Attempt, Exercise, Explanation, Lesson, TutorMessage
 from learning.schemas import ExplanationDraft, LessonDraft, TutorReply
 from planning.models import RequiredSkill, Step
 
@@ -30,7 +30,37 @@ def learner_block(step: Step) -> str:
         f"Goal: {goal.goal}",
         f"Preferences: {goal.all_preferences or 'none'}",
     ]
+    if goal.briefing:
+        lines += ["Briefing confirmed by the learner:", goal.briefing[:3000]]
     return "\n".join(lines)
+
+
+IMPORT_PATH = re.compile(r'"((?:[a-z0-9-]+\.)+[a-z]{2,}/[\w./-]+)"')
+
+
+def earlier_state(step: Step) -> str:
+    """What the learner has really done on an earlier step: plan status is not mastery."""
+    lineage = step.lineage()
+    attempts = Attempt.objects.filter(exercise__step__in=lineage)
+    unaided = sum(1 for a in attempts if a.counts_as_independent_evidence)
+    correct = attempts.filter(verdict=Attempt.Verdict.CORRECT).count()
+    parts = [step.get_status_display().lower()]
+    parts.append("lesson generated" if Lesson.objects.filter(step__in=lineage).exists() else "no lesson yet")
+    if not attempts.exists():
+        parts.append("no assessed answer")
+    else:
+        parts.append(f"{correct} correct answer(s), {unaided} unaided, out of {attempts.count()} assessed")
+    return ", ".join(parts)
+
+
+def earlier_libraries(steps: list[Step]) -> list[str]:
+    """Import paths used in earlier lessons, so a new lesson keeps the same technical choices."""
+    found = []
+    for lesson in Lesson.objects.filter(step__in=steps, is_current=True):
+        for path in IMPORT_PATH.findall(lesson.content_markdown):
+            if path not in found:
+                found.append(path)
+    return found[:15]
 
 
 def step_block(step: Step) -> str:
@@ -49,6 +79,7 @@ def step_block(step: Step) -> str:
         f"Why it is in the plan: {step.rationale}",
         f"Expected outcome: {step.outcome}",
         "Completion criteria: " + "; ".join(step.completion_criteria),
+        f"Estimated effort: {step.effort_hours} h",
         "",
         "## Skills taught here",
     ]
@@ -61,8 +92,12 @@ def step_block(step: Step) -> str:
     steps = list(step.path.steps.all())
     earlier = [s for s in steps if s.order < step.order]
     later = [s for s in steps if s.order > step.order]
-    lines += ["", "## Already taught in earlier steps (build on these, do not re-teach)"]
-    lines += [f"- {s.title}: {s.objective}" for s in earlier] or ["- (this is the first step)"]
+    lines += ["", "## Earlier steps in the plan, with what the learner has really done on each"]
+    lines += [f"- {s.title}: {s.objective} [{earlier_state(s)}]" for s in earlier] or ["- (this is the first step)"]
+    libraries = earlier_libraries(earlier)
+    if libraries:
+        lines += ["", "## Libraries already used in earlier lessons (keep using them unless the step is about changing them)"]
+        lines += [f"- {p}" for p in libraries]
     lines += ["", "## Taught later (mention at most, do not explain in depth)"]
     lines += [f"- {s.title}" for s in later[:8]] or ["- (nothing)"]
     difficulties = [n.text for s in step.lineage() for n in s.notes.all() if n.kind == "difficulty"]

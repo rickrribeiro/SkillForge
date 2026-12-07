@@ -174,6 +174,14 @@ Decisions that shaped SkillForge, each traceable to its commits through a `Decis
 - **Why:** any new number would be another arbitrary cap. The cheapest test is whether the existing flat planner covers a broad goal once the caps are gone; a hierarchy stays the next step only if it does not. Trade-off: plan length is now the model's judgement, bounded only by the per-step (0.5–40 h) and total (400 h) checks.
 - **Agent's role:** the review that found the caps and set the constraints was mine (with ChatGPT); the agent located the instructions, rewrote them without new numbers, found the 120 s timeout as a technical limit, and ran the targeted validation.
 - **Looking back:** _pending_
+### D21. Lessons see the learner's real progress on earlier steps and the libraries earlier lessons chose
+- **When:** day 5 · **Area:** pedagogy, agent setup · **Commits:** _pending_
+- **Context:** the Lesson Author was told that every earlier step was "already taught", so a lesson could rely on a step the learner had never opened. The review also found a 230-line integration test as the only full example of a mechanism, and the rewritten lesson had switched PostgreSQL driver.
+- **Options considered:** send earlier lessons in full; send each earlier step with its real state (status, lesson, assessed answers) plus the import paths earlier lessons used; leave the prompt as is and rely on adaptation.
+- **Choice:** lesson prompt v2. Each earlier step carries `[status, lesson generated or not, correct / unaided / assessed answers]`; the prompt says position in the plan is not mastery and asks for an explicit dependency plus a short recap when a needed step has no evidence. Import paths from earlier current lessons are listed to keep. Examples are built up from minimal to realistic, long references come after their parts are explained, and the diagram cap is gone. The structure is unchanged.
+- **Why:** the state is already in the database and costs a few lines of input, while full earlier lessons would cost thousands of tokens. Trade-off: only quoted import paths are detected, not other technical choices.
+- **Agent's role:** the agent wrote the state and library extraction and their test; the review findings and the "do not impose more words or diagrams" constraint were mine.
+- **Looking back:** _pending_
 
 ## Anything else
 
