@@ -104,7 +104,7 @@
         {% endwith %}{% endfor %}
       </article>
       {% endfor %}
-      <div class="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-stone-200 bg-stone-50/95 py-3">
+      <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-stone-200 bg-stone-50 py-3 shadow-[0_-6px_12px_-8px_rgba(0,0,0,0.15)]">
         <button name="action" value="apply" class="btn-primary">Apply selected</button>
         <button name="action" value="reject" class="btn-outline">Reject selected</button>
         <label class="flex items-center gap-2 text-xs text-stone-600"><input type="checkbox" name="confirm_remove" value="1"> I confirm the selected removals</label>
