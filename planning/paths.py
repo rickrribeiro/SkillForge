@@ -193,6 +193,18 @@ def validate_path_proposal(proposal: PathProposalSchema, analysis: GapAnalysis, 
     cycle = find_cycle({s.key: [p for p in s.prerequisites if p in position] for s in steps})
     if cycle:
         problems.append(f"Step dependency cycle: {' -> '.join(cycle)}.")
+    # Workshops and projects apply what earlier steps taught; they never introduce a skill.
+    taught_before: set[str] = set()
+    known = {k for k, r in required.items() if not r.needs_learning}
+    for s in steps:
+        if s.kind in ("workshop", "project", "review"):
+            new = [ref for ref in s.skills if ref in required and ref not in taught_before | known]
+            if new:
+                problems.append(
+                    f"{s.key}: a {s.kind} cannot introduce {', '.join(new)}; "
+                    "teach it in an earlier foundation step first."
+                )
+        taught_before.update(s.skills)
     taught = {ref for s in steps for ref in s.skills}
     for key, r in required.items():
         if r.needs_learning and r.importance == RequiredSkill.Importance.CORE and key not in taught:

@@ -67,6 +67,12 @@ class PathFlowTests(TestCase):
         for expected in ("comes later", "not in the required skills", "outside", "cycle", "more than once"):
             self.assertIn(expected, text)
 
+    def test_workshop_cannot_introduce_untaught_skills(self):
+        workshop = step("build-service", ["x-go-concurrency"], ["go-basics"])
+        workshop["kind"] = "workshop"
+        proposal = path_proposal([step("go-basics", ["52"]), workshop, step("http", ["x-go-http-services"])])
+        self.assertTrue(any("cannot introduce x-go-concurrency" in p for p in self.problems(proposal)))
+
     def test_validation_requires_core_gap_coverage(self):
         uncovered = path_proposal([step("a", ["52"]), step("b", ["52"], ["a"]), step("c", ["52"], ["b"])])
         self.assertTrue(any("x-go-concurrency" in p for p in self.problems(uncovered)))

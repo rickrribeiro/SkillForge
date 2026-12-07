@@ -45,7 +45,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D1. One Django monolith with server-rendered templates, HTMX and SQLite
 
-- **When:** Dec 7
+- **When:** day 4
 - **Area:** architecture
 - **Context:** five capabilities plus learning extensions must work end to end through a UI before the deadline, built solo in Python, a non-home stack (home: TypeScript/Node.js).
 - **Options considered:** Django vs FastAPI + a separate frontend; server templates + HTMX vs a React SPA; SQLite vs PostgreSQL; a modular monolith vs separate services.
@@ -57,7 +57,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D2. Keep the official skill graph intact; add goal-specific knowledge as separate, contextual nodes
 
-- **When:** Dec 7
+- **When:** day 4
 - **Area:** data
 - **Context:** `skills.json` is a 100-node taxonomy where `parent_id` is a category (Kotlin sits under Android), not a learning dependency. Gap analysis must start from it, but "learn Go" needs finer knowledge (goroutines, error handling) that the graph does not have.
 - **Options considered:** treat `parent_id` as prerequisites; build a general ontology on top of the graph; keep the graph as-is and add extended skills plus prerequisite/transfer links only for the learner's goal.
@@ -69,7 +69,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D3. Use the learner's ChatGPT plan through the official Sign in with ChatGPT open-source flow
 
-- **When:** Dec 7
+- **When:** day 4
 - **Area:** agent setup, security
 - **Context:** the agent feature needs a real LLM. I wanted to use a ChatGPT subscription rather than a paid API key, without reusing credentials from other tools.
 - **Options considered:** OpenAI API key from an environment variable; reusing Codex CLI credentials; the documented Sign in with ChatGPT flow for open-source, locally hosted apps.
@@ -81,7 +81,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D4. One task runner: versioned prompt, Pydantic contract, bounded retries, deterministic validation, run log
 
-- **When:** Dec 7
+- **When:** day 4
 - **Area:** agent setup, reliability
 - **Context:** judges check behaviour when the LLM fails. Several agents (gap analyst, planner, lesson author, assessor) need the same guarantees.
 - **Options considered:** trust and store the model's answer directly; an agent framework; a small in-house runner every task goes through.
@@ -93,7 +93,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D5. Classify required skills as known / transferable / gap, with the rules enforced in code
 
-- **When:** Dec 7
+- **When:** day 4
 - **Area:** data, agent setup
 - **Context:** a Node.js developer learning Go should not relearn REST, yet Node experience proves nothing about goroutines. The classification has to say both things and stay honest.
 - **Options considered:** a numeric match score per skill; a binary has/missing split; three statuses with the carried-over part spelled out.
@@ -105,7 +105,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D6. When the AI fails, keep the last valid result and offer a labelled skill-graph fallback
 
-- **When:** Dec 7
+- **When:** day 4
 - **Area:** reliability, interface
 - **Context:** an AI failure must not wipe a good analysis or path, and the learner should still be able to move on.
 - **Options considered:** show an error only; silently switch to a deterministic result; keep the current result and offer the deterministic one explicitly.
@@ -117,7 +117,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D7. Plans are versioned snapshots; every change is a reviewed proposal; progress follows stable step keys
 
-- **When:** Dec 7
+- **When:** day 4
 - **Area:** data, architecture
 - **Context:** replanning must not erase valid progress, must not carry it into a step whose meaning changed, and a failed generation must not touch the current plan.
 - **Options considered:** edit the plan in place; event sourcing of plan changes; immutable plan versions plus a stored proposal with a diff.
@@ -129,13 +129,25 @@ The first command should list the commits for that decision. The second should s
 
 ### D8. The code computes all effort and duration figures; durations are ranges
 
-- **When:** Dec 7
+- **When:** day 4
 - **Area:** data, interface
 - **Context:** the plan needs total and remaining effort and a duration that follows weekly availability.
 - **Options considered:** ask the model for a duration; compute a single number from the model's per-step hours; compute a range.
 - **Choice:** the planner only estimates hours per step (validated 0.5–40 h, total ≤ 400 h). Code sums total and remaining effort and shows a week range (−15% / +35% around remaining ÷ weekly hours), recomputed live, so changing availability never regenerates the plan.
 - **Why:** models are unreliable at arithmetic and the result must react instantly to availability changes. A range is more honest than a single date. Trade-off: the margins are a fixed rule of thumb, not calibrated.
 - **Agent's role:** the agent wrote `planning.paths.estimate` and its tests; the brief asked for ranges and for no arithmetic by the model.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
+### D9. Encode pedagogical sequencing rules as deterministic validation, not only as prompt text
+
+- **When:** day 4
+- **Area:** agent setup, pedagogy
+- **Context:** in experiments on a previous personal project, generated curricula were often correct but let workshops require concepts no earlier unit had taught, and packed too many mechanisms into one unit; prompt wording alone reduced but did not remove this.
+- **Options considered:** rely on the planner prompt; add an AI reviewer pass on every plan; check the rule in code and let the existing corrective retry fix it.
+- **Choice:** the path validator rejects workshop, project and review steps that teach a skill not covered by an earlier step (or already known); the problems go back to the planner in its one corrective retry.
+- **Why:** the rule is mechanical given skill refs, so code enforces it for free on every plan, while an extra reviewer call per plan would cost tokens and latency. Trade-off: it checks skills, not finer concepts inside a skill.
+- **Agent's role:** I asked the agent to read the previous project's study notes (read-only, no code or prompts copied) and pick conclusions relevant to the next features; it proposed this rule and wrote its test.
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
