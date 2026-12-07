@@ -1,7 +1,7 @@
 from django.db import models
 
 from catalog.models import Skill
-from profiles.models import LearnerProfile
+from profiles.models import LearningGoal
 
 
 class Source(models.TextChoices):
@@ -12,7 +12,7 @@ class Source(models.TextChoices):
 class GapAnalysis(models.Model):
     """Snapshot of what the goal requires compared with the profile."""
 
-    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="analyses")
+    goal = models.ForeignKey(LearningGoal, on_delete=models.CASCADE, related_name="analyses")
     source = models.CharField(max_length=10, choices=Source)
     goal_snapshot = models.TextField()
     goal_interpretation = models.TextField(blank=True)
@@ -25,14 +25,14 @@ class GapAnalysis(models.Model):
         ordering = ["-created_at"]
         constraints = [
             models.UniqueConstraint(
-                fields=["profile"],
+                fields=["goal"],
                 condition=models.Q(is_current=True),
-                name="one_current_analysis_per_profile",
+                name="one_current_analysis_per_goal",
             )
         ]
 
     def __str__(self):
-        return f"Gap analysis {self.pk} for {self.profile.user}"
+        return f"Gap analysis {self.pk} for {self.goal}"
 
     @property
     def is_fallback(self) -> bool:
@@ -89,7 +89,7 @@ class Prerequisite(models.Model):
 class LearningPath(models.Model):
     """One version of the learner's plan. Older versions are kept as snapshots."""
 
-    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="paths")
+    goal = models.ForeignKey(LearningGoal, on_delete=models.CASCADE, related_name="paths")
     analysis = models.ForeignKey(GapAnalysis, on_delete=models.CASCADE, related_name="paths")
     version = models.PositiveIntegerField()
     source = models.CharField(max_length=10, choices=Source)
@@ -102,9 +102,9 @@ class LearningPath(models.Model):
     class Meta:
         ordering = ["-version"]
         constraints = [
-            models.UniqueConstraint(fields=["profile", "version"], name="unique_path_version"),
+            models.UniqueConstraint(fields=["goal", "version"], name="unique_goal_path_version"),
             models.UniqueConstraint(
-                fields=["profile"], condition=models.Q(is_active=True), name="one_active_path"
+                fields=["goal"], condition=models.Q(is_active=True), name="one_active_path_per_goal"
             ),
         ]
 
@@ -203,7 +203,7 @@ class StepNote(models.Model):
 class PathProposal(models.Model):
     """A validated, not yet applied plan change, shown to the learner as a diff."""
 
-    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="proposals")
+    goal = models.ForeignKey(LearningGoal, on_delete=models.CASCADE, related_name="proposals")
     base_path = models.ForeignKey(LearningPath, null=True, on_delete=models.CASCADE, related_name="+")
     analysis = models.ForeignKey(GapAnalysis, on_delete=models.CASCADE, related_name="+")
     source = models.CharField(max_length=10, choices=Source)

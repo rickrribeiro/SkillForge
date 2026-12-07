@@ -26,7 +26,7 @@ class InterviewTests(TestCase):
         self.client.force_login(self.profile.user)
 
     def act(self, action, **data):
-        return self.client.post(reverse("profile_interview_action"), {"action": action, **data})
+        return self.client.post(reverse("profile_interview_action", args=[self.profile.pk]), {"action": action, **data})
 
     def test_adaptive_flow_skip_and_save_briefing(self):
         FakeEngine.script(ask("New or existing codebase?"), ask("Deadline?"), done())
@@ -41,7 +41,7 @@ class InterviewTests(TestCase):
         self.assertEqual((self.profile.briefing, self.profile.granularity), ("Edited briefing", "focused"))
 
     def test_question_cap_forces_finish(self):
-        interview = Interview.objects.create(profile=self.profile, turns=[
+        interview = Interview.objects.create(goal=self.profile, turns=[
             t for i in range(Interview.MAX_QUESTIONS)
             for t in ({"role": "interviewer", "text": f"Q{i}"}, {"role": "learner", "text": "a", "skipped": False})
         ])
@@ -55,7 +55,7 @@ class InterviewTests(TestCase):
         FakeEngine.script(ask("Scope?"), AIError(FailureKind.USAGE_LIMIT))
         self.act("start")
         response = self.client.post(
-            reverse("profile_interview_action"), {"action": "answer", "answer": "APIs"}, follow=True
+            reverse("profile_interview_action", args=[self.profile.pk]), {"action": "answer", "answer": "APIs"}, follow=True
         )
         self.assertContains(response, "Your answers are kept")
         self.assertContains(response, "Write it myself")

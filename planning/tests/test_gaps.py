@@ -54,7 +54,7 @@ class GapAnalysisFlowTests(TestCase):
 
     def test_ai_analysis_is_persisted_with_extended_skills_and_prerequisites(self):
         FakeEngine.script(gap_proposal())
-        self.client.post(reverse("gap_run"), {"mode": "ai"})
+        self.client.post(reverse("gap_run", args=[self.profile.pk]), {"mode": "ai"})
         analysis = GapAnalysis.objects.get(is_current=True)
         self.assertEqual(analysis.source, Source.AI)
         concurrency = analysis.required.get(skill__name="Go concurrency")
@@ -65,36 +65,36 @@ class GapAnalysisFlowTests(TestCase):
 
     def test_failed_ai_keeps_previous_analysis_and_offers_fallback(self):
         FakeEngine.script(gap_proposal())
-        self.client.post(reverse("gap_run"), {"mode": "ai"})
+        self.client.post(reverse("gap_run", args=[self.profile.pk]), {"mode": "ai"})
         previous = GapAnalysis.objects.get(is_current=True)
         FakeEngine.script(AIError(FailureKind.TIMEOUT), AIError(FailureKind.TIMEOUT))
-        response = self.client.post(reverse("gap_run"), {"mode": "ai"}, follow=True)
+        response = self.client.post(reverse("gap_run", args=[self.profile.pk]), {"mode": "ai"}, follow=True)
         self.assertEqual(GapAnalysis.objects.get(is_current=True), previous)
         self.assertContains(response, "Use skill-graph fallback")
 
     def test_invalid_ai_answer_twice_persists_nothing(self):
         bad = gap_proposal(skills=[])
         FakeEngine.script(bad, bad)
-        self.client.post(reverse("gap_run"), {"mode": "ai"})
+        self.client.post(reverse("gap_run", args=[self.profile.pk]), {"mode": "ai"})
         self.assertFalse(GapAnalysis.objects.exists())
 
     def test_fallback_uses_graph_and_is_labelled(self):
-        self.client.post(reverse("gap_run"), {"mode": "graph"})
+        self.client.post(reverse("gap_run", args=[self.profile.pk]), {"mode": "graph"})
         analysis = GapAnalysis.objects.get(is_current=True)
         self.assertEqual(analysis.source, Source.FALLBACK)
         self.assertEqual(analysis.required.get().status, RequiredSkill.Status.GAP)
-        response = self.client.get(reverse("gap_analysis"))
+        response = self.client.get(reverse("gap_analysis", args=[self.profile.pk]))
         self.assertContains(response, "FALLBACK")
 
     def test_learner_can_correct_add_and_remove(self):
         FakeEngine.script(gap_proposal())
-        self.client.post(reverse("gap_run"), {"mode": "ai"})
+        self.client.post(reverse("gap_run", args=[self.profile.pk]), {"mode": "ai"})
         analysis = GapAnalysis.objects.get(is_current=True)
         golang = analysis.required.get(skill__official_id=52)
         self.client.post(reverse("gap_skill_status", args=[golang.pk]), {"status": "transferable"})
         golang.refresh_from_db()
         self.assertTrue(golang.edited_by_learner)
-        self.client.post(reverse("gap_skill_add"), {"name": "gRPC", "status": "gap"})
+        self.client.post(reverse("gap_skill_add", args=[self.profile.pk]), {"name": "gRPC", "status": "gap"})
         self.assertTrue(analysis.required.filter(skill__name="gRPC").exists())
         self.client.post(reverse("gap_skill_remove", args=[golang.pk]))
         self.assertFalse(analysis.required.filter(pk=golang.pk).exists())
@@ -102,7 +102,7 @@ class GapAnalysisFlowTests(TestCase):
 
     def test_other_users_cannot_edit_my_analysis(self):
         FakeEngine.script(gap_proposal())
-        self.client.post(reverse("gap_run"), {"mode": "ai"})
+        self.client.post(reverse("gap_run", args=[self.profile.pk]), {"mode": "ai"})
         row = RequiredSkill.objects.first()
         intruder = go_learner("bo")
         self.client.force_login(intruder.user)

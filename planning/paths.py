@@ -27,14 +27,14 @@ from planning.models import (
     Step,
 )
 from planning.schemas import PathProposalSchema
-from profiles.models import LearnerProfile
+from profiles.models import LearningGoal
 
 MIN_STEP_HOURS, MAX_STEP_HOURS = 0.5, 40
 MAX_TOTAL_HOURS = 400
 
 
-def active_path(profile: LearnerProfile) -> LearningPath | None:
-    return profile.paths.filter(is_active=True).first()
+def active_path(goal: LearningGoal) -> LearningPath | None:
+    return goal.paths.filter(is_active=True).first()
 
 
 # --- estimates (code, never the model) ---------------------------------------
@@ -125,16 +125,16 @@ def _required_lines(analysis: GapAnalysis) -> list[str]:
     return lines
 
 
-def build_path_input(profile: LearnerProfile, analysis: GapAnalysis, base: LearningPath | None, reason: str) -> str:
+def build_path_input(goal: LearningGoal, analysis: GapAnalysis, base: LearningPath | None, reason: str) -> str:
     lines = [
         "## Learner",
-        f"{profile.current_role or 'Developer'} · {profile.years_experience} years · {profile.weekly_hours} h/week",
-        f"Goal: {profile.goal}",
-        f"Preferences: {profile.preferences or 'none'} · Constraints: {profile.constraints or 'none'}",
-        f"Granularity: {profile.get_granularity_display()}",
+        f"{goal.profile.current_role or 'Developer'} · {goal.profile.years_experience} years · {goal.weekly_hours} h/week",
+        f"Goal: {goal.goal}",
+        f"Preferences: {goal.all_preferences or 'none'} · Constraints: {goal.constraints or 'none'}",
+        f"Granularity: {goal.get_granularity_display()}",
     ]
-    if profile.briefing:
-        lines += ["Briefing (confirmed by the learner):", profile.briefing]
+    if goal.briefing:
+        lines += ["Briefing (confirmed by the learner):", goal.briefing]
     lines += ["", "## Required skills (ref | name | status | importance | rationale | transfer | prerequisites)"]
     lines += _required_lines(analysis)
     if base:
@@ -144,7 +144,7 @@ def build_path_input(profile: LearnerProfile, analysis: GapAnalysis, base: Learn
             lines.append(
                 f"{step.key} | {step.title} | {step.status} | {step.objective} | {difficulties or '-'}"
             )
-        lines += ["", f"## Why the plan is being updated\n{reason or 'The profile or the gap analysis changed.'}"]
+        lines += ["", f"## Why the plan is being updated\n{reason or 'The goal or the gap analysis changed.'}"]
         lines.append(
             "Keep the keys of steps that keep their meaning (especially done ones). "
             "Change only what the reason requires."
@@ -272,12 +272,12 @@ def diff_against(base: LearningPath | None, proposal: PathProposalSchema) -> dic
 
 
 @transaction.atomic
-def store_proposal(profile, analysis, base, proposal: PathProposalSchema, source, reason) -> PathProposal:
-    profile.proposals.filter(applied_at__isnull=True, discarded_at__isnull=True).update(
+def store_proposal(goal, analysis, base, proposal: PathProposalSchema, source, reason) -> PathProposal:
+    goal.proposals.filter(applied_at__isnull=True, discarded_at__isnull=True).update(
         discarded_at=timezone.now()
     )
     return PathProposal.objects.create(
-        profile=profile,
+        goal=goal,
         base_path=base,
         analysis=analysis,
         source=source,
@@ -287,27 +287,27 @@ def store_proposal(profile, analysis, base, proposal: PathProposalSchema, source
     )
 
 
-def propose_with_ai(profile: LearnerProfile, reason: str = "") -> PathProposal:
+def propose_with_ai(goal: LearningGoal, reason: str = "") -> PathProposal:
     """Raises AIError; nothing is stored on failure."""
-    analysis = current_analysis(profile)
-    base = active_path(profile)
+    analysis = current_analysis(goal)
+    base = active_path(goal)
     proposal = run_task(
         "learning_path",
-        input=build_path_input(profile, analysis, base, reason),
+        input=build_path_input(goal, analysis, base, reason),
         schema=PathProposalSchema,
-        user=profile.user,
+        user=goal.user,
         validate=lambda p: validate_path_proposal(p, analysis),
     )
-    return store_proposal(profile, analysis, base, proposal, Source.AI, reason)
+    return store_proposal(goal, analysis, base, proposal, Source.AI, reason)
 
 
 FALLBACK_HOURS = {"gap": 6.0, "transferable": 3.0}
 
 
-def propose_with_graph(profile: LearnerProfile, reason: str = "") -> PathProposal:
+def propose_with_graph(goal: LearningGoal, reason: str = "") -> PathProposal:
     """Deterministic plan: one foundation step per skill to learn, prerequisites first."""
-    analysis = current_analysis(profile)
-    base = active_path(profile)
+    analysis = current_analysis(goal)
+    base = active_path(goal)
     rows = [r for r in analysis.required.select_related("skill") if r.needs_learning]
     deps = {r.skill.key: [] for r in rows}
     for p in analysis.prerequisites.select_related("skill", "requires"):
@@ -351,7 +351,7 @@ def propose_with_graph(profile: LearnerProfile, reason: str = "") -> PathProposa
     if not steps:
         raise ValidationFailed(["The gap analysis has nothing to learn."])
     proposal = PathProposalSchema(
-        title=f"Path to: {profile.goal[:120]}",
+        title=f"Path to: {goal.goal[:120]}",
         overview=(
             "Built from the skill graph without AI: one step per skill to learn, prerequisites "
             "first, fixed effort estimates. Regenerate with AI for a personalized sequence."
@@ -359,7 +359,7 @@ def propose_with_graph(profile: LearnerProfile, reason: str = "") -> PathProposa
         modules=[{"title": "Skills to learn", "objective": "Cover each gap from the analysis.", "steps": steps}],
     )
     validate_path_proposal(proposal, analysis, min_steps=1)
-    return store_proposal(profile, analysis, base, proposal, Source.FALLBACK, reason)
+    return store_proposal(goal, analysis, base, proposal, Source.FALLBACK, reason)
 
 
 @transaction.atomic
@@ -368,8 +368,8 @@ def apply_proposal(proposal: PathProposal) -> LearningPath:
     proposal = PathProposal.objects.select_for_update().get(pk=proposal.pk)
     if not proposal.is_open:
         raise ValueError("This proposal was already applied or discarded.")
-    profile = proposal.profile
-    base = active_path(profile)
+    goal = proposal.goal
+    base = active_path(goal)
     if base and proposal.base_path_id != base.pk:
         raise ValueError("The plan changed since this proposal was made. Generate a new one.")
     schema = PathProposalSchema.model_validate(proposal.payload)
@@ -380,8 +380,11 @@ def apply_proposal(proposal: PathProposal) -> LearningPath:
     if base:
         base.is_active = False
         base.save(update_fields=["is_active"])
+    if goal.status == goal.Status.PLANNING:
+        goal.status = goal.Status.IN_PROGRESS
+        goal.save(update_fields=["status", "updated_at"])
     path = LearningPath.objects.create(
-        profile=profile,
+        goal=goal,
         analysis=proposal.analysis,
         version=(base.version + 1) if base else 1,
         source=proposal.source,

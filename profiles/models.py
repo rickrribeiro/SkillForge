@@ -6,11 +6,7 @@ from catalog.models import Skill
 
 
 class LearnerProfile(models.Model):
-    class GoalType(models.TextChoices):
-        NEW_STACK = "new_stack", "Learn a new stack"
-        NEW_ROLE = "new_role", "Move into a new role"
-        PROJECT = "project", "Build a specific project"
-        SPECIALIZATION = "specialization", "Deepen a specialization"
+    """Who the developer is today. Shared by all of their learning goals."""
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile"
@@ -22,12 +18,47 @@ class LearnerProfile(models.Model):
     experience_summary = models.TextField(
         blank=True, help_text="What you have built, where and with what."
     )
+    preferences = models.TextField(blank=True, help_text="How you generally like to learn.")
+    # The goal the workspace opens by default. Context pages always name their goal in the URL.
+    active_goal = models.ForeignKey(
+        "LearningGoal", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Profile of {self.user}"
+
+
+class LearningGoal(models.Model):
+    """One independent learning journey: its own goal, interview, analysis, plan and evidence."""
+
+    class GoalType(models.TextChoices):
+        NEW_STACK = "new_stack", "Learn a new stack"
+        NEW_ROLE = "new_role", "Move into a new role"
+        PROJECT = "project", "Build a specific project"
+        SPECIALIZATION = "specialization", "Deepen a specialization"
+
+    class Granularity(models.TextChoices):
+        FOCUSED = "focused", "Focused — only what the goal needs"
+        BALANCED = "balanced", "Balanced"
+        EXTENSIVE = "extensive", "Extensive — broader and deeper"
+
+    class Status(models.TextChoices):
+        PLANNING = "planning", "Planning"
+        IN_PROGRESS = "in_progress", "In progress"
+        PAUSED = "paused", "Paused"
+        COMPLETED = "completed", "Completed"
+        ARCHIVED = "archived", "Archived"
+
+    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="goals")
+    name = models.CharField(max_length=120)
+    status = models.CharField(max_length=12, choices=Status, default=Status.PLANNING)
     goal_type = models.CharField(max_length=20, choices=GoalType, default=GoalType.NEW_STACK)
     goal = models.TextField(blank=True, help_text="What you want to be able to do.")
     target_skills = models.ManyToManyField(
         Skill,
         blank=True,
-        related_name="targeted_by",
+        related_name="targeted_by_goals",
         help_text="Skills from the graph the goal is about (optional, helps the analysis).",
     )
     weekly_hours = models.DecimalField(
@@ -36,24 +67,36 @@ class LearnerProfile(models.Model):
         default=6,
         validators=[MinValueValidator(1), MaxValueValidator(60)],
     )
-    preferences = models.TextField(blank=True, help_text="How you like to learn.")
+    preferences = models.TextField(blank=True, help_text="How you want to learn for this goal.")
     constraints = models.TextField(blank=True, help_text="Deadlines, tools you must use, limits.")
-    class Granularity(models.TextChoices):
-        FOCUSED = "focused", "Focused — only what the goal needs"
-        BALANCED = "balanced", "Balanced"
-        EXTENSIVE = "extensive", "Extensive — broader and deeper"
-
     granularity = models.CharField(max_length=10, choices=Granularity, default=Granularity.BALANCED)
     # Editable briefing produced by the optional interview (extension E1), confirmed by the learner.
     briefing = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        ordering = ["-updated_at"]
+
     def __str__(self):
-        return f"Profile of {self.user}"
+        return self.name
+
+    @property
+    def user(self):
+        return self.profile.user
 
     @property
     def has_goal(self) -> bool:
         return bool(self.goal.strip())
+
+    @property
+    def all_preferences(self) -> str:
+        """General preferences from the profile, then the ones specific to this goal."""
+        return " ".join(p.strip() for p in (self.profile.preferences, self.preferences) if p.strip())
+
+    @property
+    def is_archived(self) -> bool:
+        return self.status == self.Status.ARCHIVED
 
 
 class DeclaredSkill(models.Model):
@@ -91,7 +134,7 @@ class Interview(models.Model):
         FINISHED = "finished", "Briefing ready"
         SAVED = "saved", "Briefing saved"
 
-    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="interviews")
+    goal = models.ForeignKey(LearningGoal, on_delete=models.CASCADE, related_name="interviews")
     status = models.CharField(max_length=10, choices=Status, default=Status.ACTIVE)
     # [{"role": "interviewer", "text", "why", "suggestions"} | {"role": "learner", "text", "skipped"}]
     turns = models.JSONField(default=list)

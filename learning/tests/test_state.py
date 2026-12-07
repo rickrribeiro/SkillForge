@@ -54,7 +54,7 @@ class LearningStateTests(TestCase):
         self.client.post(reverse("practice_generate", args=[self.step.pk]))
         self.answer(Exercise.objects.first(), "gap")
         self.assertTrue(any("Thinks sends never block" in d for d in self.skill_state().difficulties))
-        self.assertContains(self.client.get(reverse("learning_state")), "Thinks sends never block")
+        self.assertContains(self.client.get(reverse("learning_state", args=[self.profile.pk])), "Thinks sends never block")
 
     def test_a_later_correct_answer_resolves_the_difficulty(self):
         FakeEngine.script(exercise_set())
@@ -70,7 +70,7 @@ class LearningStateTests(TestCase):
         self.assertEqual((s.difficulties, s.unresolved), ([], []))
 
     def test_map_contains_only_the_goal_subgraph(self):
-        response = self.client.get(reverse("knowledge_map"))
+        response = self.client.get(reverse("knowledge_map", args=[self.profile.pk]))
         names = {n["name"] for n in response.context["graph"]["nodes"]}
         self.assertIn("Go concurrency", names)
         self.assertIn("Node.js", names)  # transfer source

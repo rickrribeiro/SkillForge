@@ -1,6 +1,6 @@
 """Gap analysis: AI proposal → deterministic validation → atomic persistence.
 
-The deterministic fallback uses only the official graph and the profile and
+The deterministic fallback uses only the official graph, the goal and the profile, and
 is always labelled as such.
 """
 
@@ -15,7 +15,7 @@ from catalog.models import Skill
 from planning.graph import find_cycle
 from planning.models import GapAnalysis, Prerequisite, RequiredSkill, Source
 from planning.schemas import GapProposal
-from profiles.models import DeclaredSkill, LearnerProfile
+from profiles.models import DeclaredSkill, LearningGoal
 
 NEW_PREFIX = "new:"
 # Common ways people name graph skills in free text.
@@ -30,19 +30,19 @@ def declared_ref(skill: Skill) -> str:
     return skill.key
 
 
-def build_gap_input(profile: LearnerProfile) -> str:
-    declared = profile.skills.select_related("skill")
+def build_gap_input(goal: LearningGoal) -> str:
+    declared = goal.profile.skills.select_related("skill")
     lines = [
         "## Learner",
-        f"Role: {profile.current_role or 'not given'} · {profile.years_experience} years of experience",
-        f"Experience: {profile.experience_summary or 'not given'}",
-        f"Goal type: {profile.get_goal_type_display()}",
-        f"Goal: {profile.goal}",
-        f"Target skills picked by the learner: {', '.join(s.name for s in profile.target_skills.all()) or 'none'}",
-        f"Preferences: {profile.preferences or 'none'} · Constraints: {profile.constraints or 'none'}",
+        f"Role: {goal.profile.current_role or 'not given'} · {goal.profile.years_experience} years of experience",
+        f"Experience: {goal.profile.experience_summary or 'not given'}",
+        f"Goal type: {goal.get_goal_type_display()}",
+        f"Goal: {goal.goal}",
+        f"Target skills picked by the learner: {', '.join(s.name for s in goal.target_skills.all()) or 'none'}",
+        f"Preferences: {goal.all_preferences or 'none'} · Constraints: {goal.constraints or 'none'}",
     ]
-    if profile.briefing:
-        lines += ["", "## Interview briefing (confirmed by the learner)", profile.briefing]
+    if goal.briefing:
+        lines += ["", "## Interview briefing (confirmed by the learner)", goal.briefing]
     lines += ["", "## Declared skills (ref | name | declared level | years) — self-reported, not demonstrated"]
     lines += [
         f"{declared_ref(d.skill)} | {d.skill.name} | {d.get_level_display()} | {d.years or '?'}"
@@ -57,9 +57,9 @@ def build_gap_input(profile: LearnerProfile) -> str:
 # --- validation -------------------------------------------------------------
 
 
-def validate_gap_proposal(proposal: GapProposal, profile: LearnerProfile) -> None:
+def validate_gap_proposal(proposal: GapProposal, goal: LearningGoal) -> None:
     official = set(Skill.objects.filter(kind=Skill.Kind.OFFICIAL).values_list("key", flat=True))
-    declared = {d.skill.key for d in profile.skills.select_related("skill")}
+    declared = {d.skill.key for d in goal.profile.skills.select_related("skill")}
     problems: list[str] = []
     refs = [s.ref for s in proposal.skills]
 
@@ -126,16 +126,16 @@ def _resolve(ref: str, name: str, category_ref: str | None, user) -> Skill:
 
 
 @transaction.atomic
-def save_proposal(profile: LearnerProfile, proposal: GapProposal, source: str) -> GapAnalysis:
-    GapAnalysis.objects.filter(profile=profile, is_current=True).update(is_current=False)
+def save_proposal(goal: LearningGoal, proposal: GapProposal, source: str) -> GapAnalysis:
+    GapAnalysis.objects.filter(goal=goal, is_current=True).update(is_current=False)
     analysis = GapAnalysis.objects.create(
-        profile=profile,
+        goal=goal,
         source=source,
-        goal_snapshot=profile.goal,
+        goal_snapshot=goal.goal,
         goal_interpretation=proposal.goal_interpretation,
         summary=proposal.summary,
     )
-    user = profile.user
+    user = goal.user
     by_ref: dict[str, Skill] = {}
     for order, item in enumerate(proposal.skills):
         skill = _resolve(item.ref, item.name, item.category_ref, user)
@@ -158,16 +158,16 @@ def save_proposal(profile: LearnerProfile, proposal: GapProposal, source: str) -
     return analysis
 
 
-def analyze_with_ai(profile: LearnerProfile) -> GapAnalysis:
+def analyze_with_ai(goal: LearningGoal) -> GapAnalysis:
     """Raises ai.errors.AIError on failure; the current analysis is left untouched."""
     proposal = run_task(
         "gap_analysis",
-        input=build_gap_input(profile),
+        input=build_gap_input(goal),
         schema=GapProposal,
-        user=profile.user,
-        validate=lambda p: validate_gap_proposal(p, profile),
+        user=goal.user,
+        validate=lambda p: validate_gap_proposal(p, goal),
     )
-    return save_proposal(profile, proposal, Source.AI)
+    return save_proposal(goal, proposal, Source.AI)
 
 
 # --- deterministic fallback ---------------------------------------------------
@@ -191,14 +191,14 @@ class FallbackUnavailable(Exception):
     pass
 
 
-def analyze_with_graph(profile: LearnerProfile) -> GapAnalysis:
+def analyze_with_graph(goal: LearningGoal) -> GapAnalysis:
     """Gap analysis from the skill graph only: target skills vs declared skills."""
-    targets = list(profile.target_skills.all()) or goal_skills_from_text(profile.goal)
+    targets = list(goal.target_skills.all()) or goal_skills_from_text(goal.goal)
     if not targets:
         raise FallbackUnavailable(
-            "Pick at least one target skill in your profile so the skill graph can be used."
+            "Pick at least one target skill for this goal so the skill graph can be used."
         )
-    declared = {d.skill_id: d for d in profile.skills.select_related("skill", "skill__parent")}
+    declared = {d.skill_id: d for d in goal.profile.skills.select_related("skill", "skill__parent")}
     items = []
     for skill in targets:
         if skill.pk in declared and declared[skill.pk].level >= DeclaredSkill.Level.INTERMEDIATE:
@@ -235,21 +235,21 @@ def analyze_with_graph(profile: LearnerProfile) -> GapAnalysis:
     if all(i["status"] == "known" for i in items):
         raise FallbackUnavailable("Every target skill is already declared. Adjust your goal or targets.")
     proposal = GapProposal(
-        goal_interpretation="Target skills taken from your profile and goal text (no AI).",
+        goal_interpretation="Target skills taken from your learning goal (no AI).",
         summary=(
             "Generated from the official skill graph without AI. It cannot see finer knowledge "
             "inside a skill or pedagogical prerequisites; run the AI analysis when it is available."
         ),
         skills=items,
     )
-    return save_proposal(profile, proposal, Source.FALLBACK)
+    return save_proposal(goal, proposal, Source.FALLBACK)
 
 
 # --- learner edits -------------------------------------------------------------
 
 
-def current_analysis(profile: LearnerProfile) -> GapAnalysis | None:
-    return profile.analyses.filter(is_current=True).first()
+def current_analysis(goal: LearningGoal) -> GapAnalysis | None:
+    return goal.analyses.filter(is_current=True).first()
 
 
 @transaction.atomic

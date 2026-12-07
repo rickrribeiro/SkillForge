@@ -77,7 +77,7 @@ class LessonTests(TestCase):
         FakeEngine.script(lesson_payload("Kept"))
         self.client.post(reverse("lesson_generate", args=[self.step.pk]))
         FakeEngine.script(path_proposal())
-        self.client.post(reverse("path_propose"), {"mode": "ai"})
+        self.client.post(reverse("path_propose", args=[self.profile.pk]), {"mode": "ai"})
         paths.apply_proposal(PathProposal.objects.latest("created_at"))
         new_step = self.profile.paths.get(is_active=True).steps.get(key="goroutines")
         self.assertEqual(current_lesson(new_step).central_question, "Kept")

@@ -6,7 +6,7 @@ from django.db import transaction
 
 from ai.engine import run_task
 from ai.errors import ValidationFailed
-from profiles.models import Interview, LearnerProfile
+from profiles.models import Interview, LearningGoal
 from profiles.schemas import InterviewStep
 
 
@@ -16,34 +16,34 @@ class Recommendation:
     reasons: list[str]
 
 
-def recommend(profile: LearnerProfile) -> Recommendation:
-    """Deterministic gate: suggest the interview only when the profile leaves real ambiguity."""
+def recommend(goal: LearningGoal) -> Recommendation:
+    """Deterministic gate: suggest the interview only when the goal leaves real ambiguity."""
     reasons = []
-    if len(profile.goal.split()) < 12:
+    if len(goal.goal.split()) < 12:
         reasons.append("your goal is short, so its scope is open to interpretation")
-    if profile.goal_type in (LearnerProfile.GoalType.NEW_ROLE, LearnerProfile.GoalType.PROJECT):
-        reasons.append("role and project goals depend on context the profile does not capture")
-    if not profile.target_skills.exists():
+    if goal.goal_type in (LearningGoal.GoalType.NEW_ROLE, LearningGoal.GoalType.PROJECT):
+        reasons.append("role and project goals depend on context the goal does not capture")
+    if not goal.target_skills.exists():
         reasons.append("no target skills are selected")
-    if not profile.experience_summary.strip():
+    if not goal.profile.experience_summary.strip():
         reasons.append("your experience summary is empty")
     return Recommendation(recommended=bool(reasons), reasons=reasons)
 
 
-def _profile_block(profile: LearnerProfile) -> str:
+def _goal_block(goal: LearningGoal) -> str:
     skills = ", ".join(
-        f"{d.skill.name} ({d.get_level_display().lower()})" for d in profile.skills.select_related("skill")
+        f"{d.skill.name} ({d.get_level_display().lower()})" for d in goal.profile.skills.select_related("skill")
     )
     return "\n".join([
-        "## Saved profile",
-        f"Role: {profile.current_role or 'not given'} · {profile.years_experience} years",
-        f"Experience: {profile.experience_summary or 'not given'}",
+        "## Saved goal",
+        f"Role: {goal.profile.current_role or 'not given'} · {goal.profile.years_experience} years",
+        f"Experience: {goal.profile.experience_summary or 'not given'}",
         f"Declared skills (self-reported): {skills or 'none'}",
-        f"Goal type: {profile.get_goal_type_display()}",
-        f"Goal: {profile.goal}",
-        f"Target skills: {', '.join(s.name for s in profile.target_skills.all()) or 'none'}",
-        f"Hours per week: {profile.weekly_hours}",
-        f"Preferences: {profile.preferences or 'none'} · Constraints: {profile.constraints or 'none'}",
+        f"Goal type: {goal.get_goal_type_display()}",
+        f"Goal: {goal.goal}",
+        f"Target skills: {', '.join(s.name for s in goal.target_skills.all()) or 'none'}",
+        f"Hours per week: {goal.weekly_hours}",
+        f"Preferences: {goal.all_preferences or 'none'} · Constraints: {goal.constraints or 'none'}",
     ])
 
 
@@ -70,13 +70,13 @@ def _validate(step: InterviewStep) -> None:
 def _advance(interview: Interview, finish_now: bool = False) -> Interview:
     finish_now = finish_now or interview.questions_asked >= Interview.MAX_QUESTIONS
     text = "\n\n".join([
-        _profile_block(interview.profile),
+        _goal_block(interview.goal),
         _transcript(interview),
         f"Questions asked: {interview.questions_asked} of at most {Interview.MAX_QUESTIONS}.",
         "FINISH NOW: write the briefing." if finish_now else "Ask the next question or finish.",
     ])
     step = run_task(
-        "interview", input=text, schema=InterviewStep, user=interview.profile.user, validate=_validate
+        "interview", input=text, schema=InterviewStep, user=interview.goal.user, validate=_validate
     )
     with transaction.atomic():
         if step.done or finish_now:
@@ -95,9 +95,9 @@ def _advance(interview: Interview, finish_now: bool = False) -> Interview:
     return interview
 
 
-def start(profile: LearnerProfile) -> Interview:
+def start(goal: LearningGoal) -> Interview:
     """Raises AIError; the interview is saved only once the first question exists."""
-    return _advance(Interview(profile=profile))
+    return _advance(Interview(goal=goal))
 
 
 def answer(interview: Interview, text: str, skipped: bool = False) -> Interview:
@@ -130,11 +130,11 @@ def manual_briefing(interview: Interview) -> str:
 
 @transaction.atomic
 def save_briefing(interview: Interview, briefing: str, granularity: str) -> None:
-    profile = interview.profile
-    profile.briefing = briefing.strip()
-    if granularity in LearnerProfile.Granularity.values:
-        profile.granularity = granularity
-    profile.save(update_fields=["briefing", "granularity", "updated_at"])
+    goal = interview.goal
+    goal.briefing = briefing.strip()
+    if granularity in LearningGoal.Granularity.values:
+        goal.granularity = granularity
+    goal.save(update_fields=["briefing", "granularity", "updated_at"])  # this goal only
     interview.status = Interview.Status.SAVED
     interview.briefing = briefing.strip()
     interview.save(update_fields=["status", "briefing", "updated_at"])

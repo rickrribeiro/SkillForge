@@ -3,24 +3,26 @@
 from django.contrib.auth import get_user_model
 
 from catalog.models import Skill
-from profiles.models import DeclaredSkill, LearnerProfile
+from profiles.models import DeclaredSkill, LearnerProfile, LearningGoal
 
 
-def go_learner(username="ana") -> LearnerProfile:
+def go_learner(username="ana") -> LearningGoal:
+    """A developer profile with one Go learning goal; returns the goal."""
     user = get_user_model().objects.create_user(username, password="pw-12345-x")
-    profile = LearnerProfile.objects.create(
-        user=user,
-        current_role="Senior backend engineer",
-        years_experience=8,
-        goal="Work as a backend engineer writing Go services",
-        weekly_hours=6,
-    )
-    profile.target_skills.set([Skill.objects.get(official_id=52)])
+    profile = LearnerProfile.objects.create(user=user, current_role="Senior backend engineer", years_experience=8)
     for official_id, level in [(33, 4), (26, 4), (14, 3), (13, 3), (377, 4), (17, 2)]:
         DeclaredSkill.objects.create(
             profile=profile, skill=Skill.objects.get(official_id=official_id), level=level
         )
-    return profile
+    return add_goal(profile)
+
+
+def add_goal(profile, name="Go", goal="Work as a backend engineer writing Go services", target=52) -> LearningGoal:
+    learning_goal = LearningGoal.objects.create(profile=profile, name=name, goal=goal, weekly_hours=6)
+    learning_goal.target_skills.set([Skill.objects.get(official_id=target)])
+    profile.active_goal = learning_goal
+    profile.save(update_fields=["active_goal"])
+    return learning_goal
 
 
 def gap_proposal(**overrides) -> dict:

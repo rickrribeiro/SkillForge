@@ -47,7 +47,7 @@ class SkillState:
 
 
 def compute(analysis: GapAnalysis, path: LearningPath | None) -> list[SkillState]:
-    profile = analysis.profile
+    profile = analysis.goal.profile
     declared = {d.skill_id: d for d in profile.skills.all()}
     steps = list(path.steps.prefetch_related("skills")) if path else []
     lineage = {s.pk: s.lineage() for s in steps}

@@ -19,15 +19,16 @@ def current_lesson(step: Step) -> Lesson | None:
 
 
 def learner_block(step: Step) -> str:
-    profile = step.path.profile
+    goal = step.path.goal
+    profile = goal.profile
     declared = ", ".join(
         f"{d.skill.name} ({d.get_level_display().lower()})" for d in profile.skills.select_related("skill")
     )
     lines = [
         "## Learner",
         f"{profile.current_role or 'Developer'}, {profile.years_experience} years. Declared (self-reported): {declared or 'none'}",
-        f"Goal: {profile.goal}",
-        f"Preferences: {profile.preferences or 'none'}",
+        f"Goal: {goal.goal}",
+        f"Preferences: {goal.all_preferences or 'none'}",
     ]
     return "\n".join(lines)
 
@@ -100,7 +101,7 @@ def generate_lesson(step: Step, focus: str = "") -> Lesson:
         "lesson",
         input=text,
         schema=LessonDraft,
-        user=step.path.profile.user,
+        user=step.path.goal.user,
         validate=validate_lesson,
         timeout=300,
     )

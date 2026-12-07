@@ -36,12 +36,12 @@ class PathFlowTests(TestCase):
         self.profile = go_learner()
         self.client.force_login(self.profile.user)
         FakeEngine.script(gap_proposal())
-        self.client.post(reverse("gap_run"), {"mode": "ai"})
+        self.client.post(reverse("gap_run", args=[self.profile.pk]), {"mode": "ai"})
         self.analysis = GapAnalysis.objects.get(is_current=True)
 
     def propose(self, proposal, reason=""):
         FakeEngine.script(proposal)
-        return self.client.post(reverse("path_propose"), {"mode": "ai", "reason": reason})
+        return self.client.post(reverse("path_propose", args=[self.profile.pk]), {"mode": "ai", "reason": reason})
 
     def apply_latest(self):
         proposal = PathProposal.objects.latest("created_at")
@@ -134,7 +134,7 @@ class PathFlowTests(TestCase):
         self.propose(path_proposal())
         v1 = self.apply_latest()
         FakeEngine.script(AIError(FailureKind.TIMEOUT), AIError(FailureKind.TIMEOUT))
-        response = self.client.post(reverse("path_propose"), {"mode": "ai"}, follow=True)
+        response = self.client.post(reverse("path_propose", args=[self.profile.pk]), {"mode": "ai"}, follow=True)
         self.assertContains(response, "Your current plan was kept")
         self.assertContains(response, "Propose fallback plan")
         self.assertEqual(LearningPath.objects.get(is_active=True), v1)
@@ -143,7 +143,7 @@ class PathFlowTests(TestCase):
     def test_invalid_plan_twice_stores_no_proposal(self):
         bad = path_proposal([step("a", ["52"])])
         FakeEngine.script(bad, bad)
-        self.client.post(reverse("path_propose"), {"mode": "ai"})
+        self.client.post(reverse("path_propose", args=[self.profile.pk]), {"mode": "ai"})
         self.assertFalse(PathProposal.objects.exists())
 
     def test_stale_proposal_cannot_be_applied(self):
@@ -157,14 +157,14 @@ class PathFlowTests(TestCase):
     def test_weekly_hours_change_updates_estimate_without_new_version(self):
         self.propose(path_proposal())
         self.apply_latest()
-        self.client.post(reverse("path_weekly_hours"), {"weekly_hours": "3"})
-        response = self.client.get(reverse("learning_path"))
+        self.client.post(reverse("path_weekly_hours", args=[self.profile.pk]), {"weekly_hours": "3"})
+        response = self.client.get(reverse("learning_path", args=[self.profile.pk]))
         self.assertEqual(LearningPath.objects.count(), 1)
         self.assertEqual(response.context["estimate"].weekly_hours, Decimal("3.0"))
         self.assertEqual(response.context["estimate"].weeks_low, 5)  # 15h / 3h = 5 weeks
 
     def test_graph_fallback_plan_orders_prerequisites(self):
-        self.client.post(reverse("path_propose"), {"mode": "graph"})
+        self.client.post(reverse("path_propose", args=[self.profile.pk]), {"mode": "graph"})
         path = self.apply_latest()
         self.assertTrue(path.is_fallback)
         keys = list(path.steps.values_list("key", flat=True))
@@ -181,8 +181,8 @@ class DashboardTests(TestCase):
     def test_next_action_follows_the_journey(self):
         profile = go_learner()
         self.client.force_login(profile.user)
-        self.assertContains(self.client.get(reverse("dashboard")), "Run your gap analysis")
-        self.client.post(reverse("gap_run"), {"mode": "graph"})
-        self.assertContains(self.client.get(reverse("dashboard")), "Build your learning path")
-        self.client.post(reverse("path_propose"), {"mode": "graph"})
+        self.assertContains(self.client.get(reverse("dashboard")), "Run the gap analysis")
+        self.client.post(reverse("gap_run", args=[profile.pk]), {"mode": "graph"})
+        self.assertContains(self.client.get(reverse("dashboard")), "Build the learning path")
+        self.client.post(reverse("path_propose", args=[profile.pk]), {"mode": "graph"})
         self.assertContains(self.client.get(reverse("dashboard")), "Review the plan proposal")

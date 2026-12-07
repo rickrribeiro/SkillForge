@@ -57,7 +57,7 @@ def generate_exercises(step: Step, focus: str = "", count: int = 3) -> list[Exer
         "practice",
         input=text,
         schema=ExerciseSet,
-        user=step.path.profile.user,
+        user=step.path.goal.user,
         validate=_validate_set(count),
         timeout=180,
     )
@@ -141,7 +141,7 @@ def assess(exercise: Exercise, answer: str) -> Attempt:
         "assessment",
         input=text,
         schema=AssessmentDraft,
-        user=exercise.step.path.profile.user,
+        user=exercise.step.path.goal.user,
         validate=_validate_assessment(exercise),
     )
     with transaction.atomic():
@@ -202,7 +202,7 @@ def remedial_proposal(adaptation: Adaptation):
     schema = PathProposalSchema.model_validate(payload)
     paths.validate_path_proposal(schema, path.analysis, min_steps=1)
     return paths.store_proposal(
-        path.profile, path.analysis, path, schema, path.source,
+        path.goal, path.analysis, path, schema, path.source,
         f"Focused practice on {adaptation.difficulty} (from exercise evidence)",
     )
 
