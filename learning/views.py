@@ -109,6 +109,59 @@ def explanation_generate(request, pk):
     return redirect(reverse("study", args=[step.pk]) + f"#explanation-{explanation.pk}")
 
 
+# --- contextual tutor (E6) -----------------------------------------------------------
+
+SUGGESTIONS = {
+    "practice": "An exercise would now show whether this is clear.",
+    "explanation": "A longer complementary explanation could help: ask for one on the masterclass tab.",
+    "earlier_step": "This builds on an earlier step; revisiting it may help.",
+    "later_step": "A later step covers this in depth.",
+}
+
+
+@login_required
+def tutor_page(request, pk):
+    step = own_step(request, pk)
+    conversation = [(m, render_markdown(m.text) if m.role == "tutor" else "") for m in services.tutor_messages(step)]
+    return render(
+        request,
+        "learning/tutor.html",
+        {
+            "goal": step.path.goal,
+            "step": step,
+            "path": step.path,
+            "conversation": conversation,
+            "lesson": services.current_lesson(step),
+            "suggestion": SUGGESTIONS.get(request.session.pop(f"tutor-suggestion-{step.pk}", "")),
+            "draft": request.session.pop(f"tutor-draft-{step.pk}", ""),
+            "ai_ready": ai_available(),
+            "in_flight": running(f"tutor:{step.pk}"),
+        },
+    )
+
+
+@login_required
+@require_POST
+def tutor_ask(request, pk):
+    step = own_step(request, pk)
+    question = request.POST.get("question", "").strip()[:3000]
+    if not question:
+        return redirect("tutor", pk=step.pk)
+    try:
+        with single_flight(f"tutor:{step.pk}", "The tutor's reply"):
+            reply, suggestion = services.ask_tutor(step, question)
+    except AlreadyRunning as exc:
+        tell_busy(request, exc)
+        request.session[f"tutor-draft-{step.pk}"] = question
+    except AIError as exc:
+        messages.error(request, f"The tutor could not answer: {exc.user_message} Your question is kept below.")
+        request.session[f"tutor-draft-{step.pk}"] = question
+    else:
+        request.session[f"tutor-suggestion-{step.pk}"] = suggestion
+        return redirect(reverse("tutor", args=[step.pk]) + f"#message-{reply.pk}")
+    return redirect(reverse("tutor", args=[step.pk]) + "#ask")
+
+
 # --- practice and assessment (E4, E5) -------------------------------------------
 
 

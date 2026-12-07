@@ -52,3 +52,10 @@ class AssessmentDraft(BaseModel):
     ]
     action_rationale: str = Field(description="Why this action fits the evidence. Empty when none.")
     remedial_step: RemedialStep | None = Field(description="Only when recommended_action is remedial_step.")
+
+
+class TutorReply(BaseModel):
+    answer_markdown: str = Field(description="The tutor's reply in Markdown.")
+    suggestion: Literal["none", "practice", "explanation", "earlier_step", "later_step"] = Field(
+        description="What would help next, if anything."
+    )

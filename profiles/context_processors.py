@@ -8,4 +8,10 @@ def goal_nav(request):
         return {}
     current = getattr(request, "goal", None) or active_goal(request.user)
     goals = LearningGoal.objects.filter(profile__user=request.user).exclude(status=LearningGoal.Status.ARCHIVED)
-    return {"nav_goal": current, "nav_goals": goals}
+    nav_step = None
+    if current:
+        from planning.paths import active_path, next_step
+
+        path = active_path(current)
+        nav_step = (next_step(path) or path.steps.first()) if path else None
+    return {"nav_goal": current, "nav_goals": goals, "nav_step": nav_step}

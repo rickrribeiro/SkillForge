@@ -57,6 +57,8 @@
 .lesson { @apply prose prose-zinc max-w-none prose-headings:tracking-tight prose-h2:mt-12 prose-h2:border-t prose-h2:border-stone-200 prose-h2:pt-8 prose-h2:text-xl prose-h3:text-base prose-a:text-ember-700 prose-code:before:content-none prose-code:after:content-none prose-code:rounded prose-code:bg-stone-100 prose-code:px-1 prose-code:py-0.5 prose-code:font-medium prose-code:text-[0.85em] prose-table:text-sm prose-th:bg-stone-50 prose-th:px-3 prose-td:px-3; font-size: 16.5px; line-height: 1.75; }
 .lesson .highlight { @apply my-6 overflow-x-auto rounded-lg bg-[#0d1117] text-[13.5px] leading-relaxed; }
 .lesson .highlight pre { @apply m-0 bg-transparent p-4; }
+.lesson-compact { font-size: 15px; line-height: 1.65; }
+.lesson-compact h2 { @apply mt-4 border-0 pt-0 text-base; }
 .lesson .highlight code { @apply bg-transparent p-0 font-normal text-[#e6edf3]; }
 .lesson pre.mermaid { @apply my-6 flex justify-center rounded-lg border border-stone-200 bg-white p-4 text-xs text-stone-400; }
 .lesson .callout { @apply my-6 rounded-r-md border-l-4 px-4 py-3 text-[15px]; }

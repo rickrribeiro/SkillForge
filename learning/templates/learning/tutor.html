@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Tutor · {{ step.title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pygments.css' %}">{% endblock %}
+{% block content %}
+{% include "partials/in_flight.html" %}
+<nav class="mb-4 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+  <a href="{% url 'learning_path' goal.pk %}" class="hover:text-ink">Learning path</a><span>/</span><span>{{ step.module.title }}</span>
+</nav>
+{% include "learning/_tabs.html" %}
+<div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
+  <section class="min-w-0">
+    <h1 class="h1">{{ step.title }}</h1>
+    <p class="muted mt-1">Ask about anything in this step. The tutor knows the masterclass, your exercises and how you answered them, and keeps to the lesson's technologies.</p>
+
+    <ol class="mt-6 space-y-4" aria-live="polite">
+      {% for m, html in conversation %}
+      <li id="message-{{ m.pk }}" class="{% if m.role == 'learner' %}ml-auto max-w-2xl rounded-lg bg-stone-100 px-4 py-3 text-sm text-zinc-800{% else %}max-w-3xl rounded-lg border border-stone-200 bg-white px-5 py-4{% endif %}">
+        <p class="eyebrow">{{ m.get_role_display }}</p>
+        {% if m.role == 'learner' %}<p class="mt-1 whitespace-pre-line">{{ m.text }}</p>{% else %}<div class="lesson lesson-compact mt-1">{{ html }}</div>{% endif %}
+      </li>
+      {% empty %}
+      <li class="panel-pad text-sm text-zinc-600">No questions yet. Examples: “Why does this block here but not in Node?”, “What would break if I used a background context?”, “Can you show the same idea with a smaller example?”</li>
+      {% endfor %}
+    </ol>
+
+    {% if suggestion %}
+    <p class="mt-4 rounded-md bg-ember-50 px-4 py-2 text-sm text-zinc-800">{{ suggestion }}{% if "exercise" in suggestion %} <a class="underline" href="{% url 'practice' step.pk %}">Go to practice</a>{% endif %}</p>
+    {% endif %}
+
+    <form id="ask" method="post" action="{% url 'tutor_ask' step.pk %}" data-loading="Thinking…" class="panel-pad mt-6 space-y-2">{% csrf_token %}
+      <label for="question" class="font-medium text-ink">Your question</label>
+      <textarea id="question" name="question" rows="3" maxlength="3000" required class="input">{{ draft }}</textarea>
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-xs text-stone-500">The conversation helps you understand; it is not evidence of mastery — exercises are.</p>
+        <button class="btn-primary shrink-0" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>Ask</button>
+      </div>
+    </form>
+  </section>
+  <aside class="space-y-4 xl:sticky xl:top-6 xl:self-start">
+    <section class="panel-pad text-sm">
+      <h2 class="h2">Context</h2>
+      <p class="mt-2 text-zinc-700">{{ step.objective }}</p>
+      {% if lesson %}<p class="mt-3 text-xs text-stone-500">Grounded in masterclass v{{ lesson.version }}: “{{ lesson.central_question|truncatechars:120 }}”</p>{% else %}<p class="mt-3 text-xs text-amber-800">No masterclass yet: answers rely on the step description only.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/mermaid.min.js' %}"></script>
+<script>
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
+  mermaid.run({ querySelector: ".lesson pre.mermaid", suppressErrors: true }).catch(() => {});
+</script>
+{% endblock %}

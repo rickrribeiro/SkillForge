@@ -145,3 +145,20 @@ class Adaptation(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class TutorMessage(models.Model):
+    """One turn of the contextual tutor conversation on a step. Never counted as evidence."""
+
+    class Role(models.TextChoices):
+        LEARNER = "learner", "You"
+        TUTOR = "tutor", "Tutor"
+
+    step = models.ForeignKey(Step, on_delete=models.CASCADE, related_name="tutor_messages")
+    role = models.CharField(max_length=8, choices=Role)
+    text = models.TextField()
+    model = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]

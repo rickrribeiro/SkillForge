@@ -41,6 +41,7 @@
       <a class="nav-link {% if 'path' in name or 'step' in name or name == 'study' or name == 'practice' %}active{% endif %}" href="{% url 'learning_path' nav_goal.pk %}">Learning path</a>
       <a class="nav-link {% if name == 'knowledge_map' %}active{% endif %}" href="{% url 'knowledge_map' nav_goal.pk %}">Knowledge map</a>
       <a class="nav-link {% if name == 'learning_state' %}active{% endif %}" href="{% url 'learning_state' nav_goal.pk %}">Learning state</a>
+      {% if nav_step %}<a class="nav-link {% if name == 'tutor' %}active{% endif %}" href="{% url 'tutor' nav_step.pk %}" title="Tutor for “{{ nav_step.title }}”">Tutor</a>{% endif %}
       {% endif %}
       <a class="nav-link {% if 'settings' in name or 'openai' in name %}active{% endif %} lg:mt-auto" href="{% url 'ai_settings' %}">Settings</a>
     </nav>
