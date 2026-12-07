@@ -17,7 +17,7 @@ from profiles import interview as interview_service
 from profiles.forms import DeclaredSkillForm, GoalForm, ProfileForm, RenameGoalForm, SkillLevelForm
 from profiles.goals import goal_view
 from profiles.models import DeclaredSkill, Interview, LearnerProfile, LearningGoal
-from profiles.services import declare_skill, get_or_create_profile
+from profiles.services import declare_skill, get_or_create_profile, grouped_skills
 
 
 def signup(request):
@@ -47,6 +47,7 @@ def profile_edit(request):
             "form": form,
             "profile": profile,
             "skill_form": DeclaredSkillForm(),
+            "skill_groups": grouped_skills(profile),
             "skill_names": Skill.objects.visible_to(request.user).values_list("name", flat=True),
             "goal_count": profile.goals.exclude(status=LearningGoal.Status.ARCHIVED).count(),
         },
@@ -59,7 +60,7 @@ def _skills_partial(request, profile, skill_form=None):
     return render(
         request,
         "profiles/partials/skill_list.html",
-        {"profile": profile, "skill_form": skill_form or DeclaredSkillForm()},
+        {"profile": profile, "skill_groups": grouped_skills(profile), "skill_form": skill_form or DeclaredSkillForm()},
     )
 
 
@@ -120,7 +121,11 @@ def goal_create(request):
         goal = goal_service.create_goal(request.user, **form.cleaned_data)
         messages.success(request, f"“{goal.name}” created. It has its own interview, analysis, plan and progress.")
         return redirect("goal_overview", goal.pk)
-    return render(request, "profiles/goal_form.html", {"form": form})
+    return render(request, "profiles/goal_form.html", {
+        "form": form,
+        "has_skills": get_or_create_profile(request.user).skills.exists(),
+        "hour_presets": [3, 6, 10],
+    })
 
 
 @goal_view

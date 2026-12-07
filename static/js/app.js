@@ -37,3 +37,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const banner = document.querySelector("[data-auto-reload]");
   if (banner) setTimeout(() => window.location.reload(), Number(banner.dataset.autoReload) * 1000);
 });
+
+// Example buttons that fill a field: <button type="button" data-fill="#id_goal" data-value="…">
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-fill]");
+  if (!button) return;
+  const field = document.querySelector(button.dataset.fill);
+  if (!field) return;
+  field.value = button.dataset.value;
+  field.dispatchEvent(new Event("input"));
+  field.focus();
+});

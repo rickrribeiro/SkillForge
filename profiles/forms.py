@@ -28,7 +28,7 @@ class GoalForm(forms.ModelForm):
             "goal": forms.Textarea(attrs={"rows": 3}),
             "preferences": forms.Textarea(attrs={"rows": 2}),
             "constraints": forms.Textarea(attrs={"rows": 2}),
-            "target_skills": forms.SelectMultiple(attrs={"size": 8}),
+            "target_skills": forms.SelectMultiple(attrs={"size": 8, "data-chips": "Search the skill graph…"}),
         }
         labels = {
             "name": "Name",
@@ -41,8 +41,17 @@ class GoalForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["target_skills"].queryset = Skill.objects.visible_to(user)
         self.fields["goal"].required = True
+        self.fields["name"].required = False
+        self.fields["name"].help_text = "Optional. Defaults to the target skills."
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "input")
+
+    def clean(self):
+        data = super().clean()
+        if not (data.get("name") or "").strip():
+            targets = data.get("target_skills") or []
+            data["name"] = (", ".join(s.name for s in list(targets)[:3]) or " ".join((data.get("goal") or "").split()[:6]))[:120] or "Learning goal"
+        return data
 
 
 class RenameGoalForm(forms.ModelForm):

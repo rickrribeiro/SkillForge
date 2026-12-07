@@ -6,6 +6,8 @@
 @source "../*/templatetags";
 @source "../*/*.py";
 @source "../static/js/knowledge_map.js";
+@source "../static/js/chips.js";
+@source "../static/js/app.js";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -72,3 +74,13 @@
 .lesson details.answer { @apply my-3 rounded-md border border-stone-200 bg-stone-50 text-[15px]; }
 .lesson details.answer summary { @apply cursor-pointer select-none px-4 py-2 font-medium text-zinc-700 marker:text-stone-400; }
 .lesson details.answer .answer-body { @apply border-t border-stone-200 px-4 py-1; }
+
+@layer components {
+  .chips-box { @apply relative flex flex-wrap items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2 py-1.5 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink; }
+  .chips-input { @apply min-w-40 flex-1 border-0 bg-transparent p-1 text-sm outline-none focus:ring-0; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-xs font-medium text-white; }
+  .chip button { @apply text-zinc-400 hover:text-white; }
+  .chips-list { @apply absolute left-0 right-0 top-full z-10 mt-1 max-h-64 overflow-auto rounded-md border border-stone-200 bg-white py-1 text-sm shadow-lg; }
+  .chips-list li { @apply cursor-pointer px-3 py-1.5; }
+  .chips-list li.active, .chips-list li:hover { @apply bg-stone-100; }
+}
