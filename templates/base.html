@@ -28,7 +28,7 @@
       <a class="nav-link {% if name == 'profile' %}active{% endif %}" href="{% url 'profile' %}">Developer profile</a>
       <a class="nav-link {% if name == 'my_learning' or name == 'goal_create' %}active{% endif %}" href="{% url 'my_learning' %}">My Learning</a>
       {% if nav_goal %}
-      <div class="mt-3 lg:border-t lg:border-white/10 lg:pt-3">
+      <div class="w-44 shrink-0 lg:mt-3 lg:w-auto lg:border-t lg:border-white/10 lg:pt-3">
         <form method="post" action="{% url 'goal_switch' %}" class="px-2 pb-1">{% csrf_token %}
           <label for="goal-switch" class="nav-section !p-0">Learning goal</label>
           <select id="goal-switch" name="goal" onchange="this.form.submit()" class="mt-1 w-full truncate rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white">
