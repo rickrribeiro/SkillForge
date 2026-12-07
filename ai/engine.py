@@ -56,6 +56,7 @@ def load_prompt(task: str) -> tuple[str, str]:
 
 class OpenAIEngine:
     name = "openai"
+    usage: dict
     # Structured outputs are not documented for plan usage; if the route rejects
     # them we fall back to schema-in-instructions and validate locally.
     _json_schema_supported = True
@@ -89,6 +90,7 @@ class OpenAIEngine:
             raise
 
     def _call(self, token, model, instructions, input, schema, timeout):
+        self.usage = {"output_mode": "json_schema" if type(self)._json_schema_supported else "schema_in_instructions"}
         client = openai.OpenAI(
             api_key=token, base_url=siwc.API_BASE, max_retries=0, timeout=timeout
         )
@@ -126,6 +128,9 @@ class OpenAIEngine:
                         chunks.append(event.delta)
                     elif event.type == "response.completed":
                         completed = True
+                        if usage := getattr(event.response, "usage", None):
+                            self.usage["input_tokens"] = getattr(usage, "input_tokens", None)
+                            self.usage["output_tokens"] = getattr(usage, "output_tokens", None)
                     elif event.type in ("response.failed", "response.incomplete"):
                         error = getattr(event.response, "error", None)
                         code = getattr(error, "code", "") or ""
@@ -190,6 +195,8 @@ class FakeEngine:
     ``FakeEngine.script(obj_or_exception, ...)`` queues outcomes. Objects may be
     Pydantic instances, dicts, raw JSON strings or callables taking the input.
     """
+
+    usage: dict = {}
 
     name = "fake"
     queue: deque = deque()
@@ -262,6 +269,16 @@ def run_task(
     attempts = 0
     last_error: AIError | None = None
     prompt_input = input
+    totals: dict = {}
+
+    def collect_usage():
+        usage = getattr(engine, "usage", None) or {}
+        for key in ("input_tokens", "output_tokens"):
+            if usage.get(key) is not None:
+                totals[key] = totals.get(key, 0) + usage[key]
+        if usage.get("output_mode"):
+            totals["output_mode"] = usage["output_mode"]
+        engine.usage = {}
 
     if AISettings.load().simulate_outage:
         last_error = AIError(FailureKind.SIMULATED_OUTAGE, "outage switch enabled")
@@ -275,6 +292,7 @@ def run_task(
                     schema=schema,
                     timeout=timeout or settings.SKILLFORGE_AI_TIMEOUT_SECONDS,
                 )
+                collect_usage()
                 if validate:
                     validate(result)
             except ValidationFailed as exc:
@@ -285,6 +303,7 @@ def run_task(
                     + "\nReturn a corrected answer."
                 )
             except AIError as exc:
+                collect_usage()
                 last_error = exc
                 logger.warning("AI task %s attempt %s failed: %s", task, attempts, exc.kind)
                 if not exc.recoverable:
@@ -292,15 +311,19 @@ def run_task(
                 if exc.kind in (FailureKind.UNAVAILABLE, FailureKind.RATE_LIMITED):
                     time.sleep(min(2**attempts, 8) if engine.name != "fake" else 0)
             else:
-                _record(task, engine, version, user, AIRun.Status.SUCCEEDED, attempts, started)
+                _record(task, engine, version, user, AIRun.Status.SUCCEEDED, attempts, started, usage=totals)
                 return result
 
-    _record(task, engine, version, user, AIRun.Status.FAILED, attempts, started, last_error)
+    _record(task, engine, version, user, AIRun.Status.FAILED, attempts, started, last_error, usage=totals)
     raise last_error
 
 
-def _record(task, engine, version, user, status, attempts, started, error: AIError | None = None):
+def _record(task, engine, version, user, status, attempts, started, error: AIError | None = None, usage=None):
+    usage = usage or {}
     AIRun.objects.create(
+        input_tokens=usage.get("input_tokens"),
+        output_tokens=usage.get("output_tokens"),
+        output_mode=usage.get("output_mode", ""),
         user=user if user and user.is_authenticated else None,
         task=task,
         engine=engine.name,
