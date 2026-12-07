@@ -170,6 +170,9 @@ def _practice_context(request, step):
     exercises = list(practice.exercises_for(step).prefetch_related("attempts"))
     for ex in exercises:
         ex.prompt_html = render_markdown(ex.prompt_markdown)
+        # Criteria and hints use inline Markdown (`code`); render them like the rest of the exercise.
+        ex.criteria_html = [render_markdown(c) for c in ex.criteria]
+        ex.hint_html = render_markdown(ex.hint) if ex.hint_revealed_at else ""
         ex.latest = ex.attempts.first()
         if ex.latest:
             ex.latest.feedback_html = render_markdown(ex.latest.feedback)

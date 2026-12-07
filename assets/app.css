@@ -84,3 +84,7 @@
   .chips-list li { @apply cursor-pointer px-3 py-1.5; }
   .chips-list li.active, .chips-list li:hover { @apply bg-stone-100; }
 }
+
+/* Short inline Markdown (exercise criteria, hints): paragraphs stay inline, code looks like the lesson's. */
+.lesson-inline p { @apply m-0 inline; }
+.lesson-inline code { @apply rounded bg-stone-100 px-1 py-0.5 font-mono text-[0.85em] font-medium; }

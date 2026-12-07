@@ -65,9 +65,9 @@
       <div class="space-y-3 lg:col-span-2">
         <div class="rounded-md bg-stone-50 p-3">
           <p class="eyebrow">A good answer shows</p>
-          <ul class="mt-1 list-disc space-y-0.5 pl-4 text-sm text-zinc-700">{% for c in ex.criteria %}<li>{{ c }}</li>{% endfor %}</ul>
+          <ul class="lesson-inline mt-1 list-disc space-y-0.5 pl-4 text-sm text-zinc-700">{% for c in ex.criteria_html %}<li>{{ c }}</li>{% endfor %}</ul>
         </div>
-        {% if ex.hint_revealed_at %}<div class="rounded-md border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950"><span class="font-medium">Hint:</span> {{ ex.hint }}</div>{% endif %}
+        {% if ex.hint_revealed_at %}<div class="rounded-md border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950"><p class="font-medium">Hint</p><div class="lesson-inline">{{ ex.hint_html }}</div></div>{% endif %}
         <form method="post" action="{% url 'exercise_answer' ex.pk %}" data-loading="Assessing…" class="space-y-2">{% csrf_token %}
           <textarea name="answer" rows="8" class="input font-mono text-[13px]" placeholder="Your answer. Paste code as text — it is read, not executed.">{{ ex.draft }}</textarea>
           <div class="flex flex-wrap items-center justify-between gap-2">
