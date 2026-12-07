@@ -90,6 +90,15 @@ class ReviewTests(TestCase):
         self.assertEqual(f[4].status, "open")  # `<-` inside inline code is code, not HTML
         self.assertFalse(f[5].evidence_found)
 
+    def test_a_change_inside_a_code_block_is_judged_in_context(self):
+        self.run_review(
+            finding(op="replace", anchor="defer cancel()\n```", content="defer cancel() // always\n```"),
+            finding(op="replace", anchor="defer cancel()\n```", content="defer cancel()"),  # would leave the block open
+        )
+        kept, broken = self.findings()
+        self.assertEqual(kept.status, "open")
+        self.assertIn("unclosed", broken.invalid_reason)
+
     def test_zero_findings_is_a_valid_result(self):
         response = self.run_review()
         self.assertContains(response, "found nothing worth changing")

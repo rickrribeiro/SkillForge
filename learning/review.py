@@ -136,20 +136,31 @@ def locate(text: str, finding) -> tuple[int, int]:
     raise ValueError("a recommendation does not edit the lesson")
 
 
-def content_problems(markdown: str) -> list[str]:
-    """Why proposed Markdown must not be inserted; empty when it is acceptable."""
+def _prose(markdown: str) -> str:
+    return INLINE_CODE.sub("", re.sub(r"```.*?```", "", markdown, flags=re.S))
+
+
+def _fences(markdown: str) -> int:
+    return sum(1 for line in markdown.splitlines() if line.lstrip().startswith("```"))
+
+
+def change_problems(text: str, finding) -> list[str]:
+    """Why applying ``finding`` alone to ``text`` would produce unsafe or broken Markdown.
+
+    Checks the resulting document, not the proposed snippet in isolation, so a replacement
+    inside a diagram or code block is judged in its real context."""
     problems = []
-    if len(markdown) > MAX_CONTENT_CHARS:
+    if len(finding.content_markdown) > MAX_CONTENT_CHARS:
         problems.append("the proposed content is too long for a localized change")
-    if sum(1 for line in markdown.splitlines() if line.lstrip().startswith("```")) % 2:
-        problems.append("a code block is not closed")
-    for source in FENCE.findall(markdown):
-        if not safe_mermaid(source):
-            problems.append("a Mermaid diagram uses a forbidden type, directive, link or style")
-    prose = INLINE_CODE.sub("", re.sub(r"```.*?```", "", markdown, flags=re.S))
-    if HTML_TAG.search(prose):
+    result = compose(text, [finding])
+    if _fences(result) % 2:
+        problems.append("the change leaves a code block unclosed")
+    before = set(FENCE.findall(text))
+    if any(not safe_mermaid(src) for src in FENCE.findall(result) if src not in before):
+        problems.append("a Mermaid diagram uses a forbidden type, directive, link or style")
+    if len(HTML_TAG.findall(_prose(result))) > len(HTML_TAG.findall(_prose(text))):
         problems.append("raw HTML is not allowed")
-    if re.search(r"javascript:|data:text/html", prose, re.I):
+    if len(re.findall(r"javascript:|data:text/html", _prose(result), re.I)) > len(re.findall(r"javascript:|data:text/html", _prose(text), re.I)):
         problems.append("script links are not allowed")
     return problems
 
@@ -169,10 +180,10 @@ def check(finding: ReviewFinding, text: str, specialist: str) -> None:
             locate(text, finding)
         except ValueError as exc:
             reasons.append(str(exc))
-        if finding.operation in (Op.INSERT_BEFORE, Op.INSERT_AFTER, Op.REPLACE):
-            if not finding.content_markdown.strip():
+        else:
+            if finding.operation in (Op.INSERT_BEFORE, Op.INSERT_AFTER, Op.REPLACE) and not finding.content_markdown.strip():
                 reasons.append("no content was proposed")
-            reasons += content_problems(finding.content_markdown)
+            reasons += change_problems(text, finding)
     if reasons:
         finding.status = ReviewFinding.Status.INVALID
         finding.invalid_reason = "; ".join(reasons)[:300]
@@ -216,7 +227,8 @@ def compose(text: str, findings: list[ReviewFinding]) -> str:
             new = f"{new}\n\n"
             if start > 0 and not text[:start].endswith("\n\n"):
                 new = ("\n" if text[:start].endswith("\n") else "\n\n") + new
-        rank = (order.index(f.review.specialist) if f.review.specialist in order else 99, f.pk or 0)
+        specialist = getattr(getattr(f, "review", None), "specialist", "")
+        rank = (order.index(specialist) if specialist in order else 99, f.pk or 0)
         edits.append((start, end, rank, new))
     # Inserts at the same point keep specialist order: apply from the end, later ranks first.
     for start, end, _, new in sorted(edits, key=lambda e: (e[0], e[1], e[2]), reverse=True):
@@ -250,7 +262,9 @@ def run_review(lesson: Lesson, specialist: str, user=None) -> LessonReview:
         review = LessonReview.objects.create(
             lesson=lesson, specialist=specialist, status=LessonReview.Status.SUCCEEDED, summary=draft.summary, **meta
         )
-        for i, item in enumerate(draft.findings[:25], start=1):
+        # Refs stay unique per lesson version across repeated reviews (e.g. EXA-3 after EXA-1, EXA-2).
+        offset = ReviewFinding.objects.filter(review__lesson=lesson, review__specialist=specialist).count()
+        for i, item in enumerate(draft.findings[:25], start=offset + 1):
             finding = ReviewFinding(review=review, ref=f"{specialist[:3].upper()}-{i}", **item.model_dump())
             check(finding, lesson.content_markdown, specialist)
             finding.save()
@@ -315,6 +329,8 @@ def apply(step, finding_ids: list[int], confirm_remove: bool = False) -> Lesson:
         a = next(f for f in findings if f.pk == first)
         raise CannotApply(f"{a.ref} and {clashes[first][0].ref} change the same passage; choose one.")
     new_text = compose(text, findings)
+    if _fences(new_text) % 2:
+        raise CannotApply("Together these changes would leave a code block unclosed.")
     previous = Lesson.objects.filter(step__in=step.lineage())
     version = (previous.order_by("-version").values_list("version", flat=True).first() or 0) + 1
     previous.filter(is_current=True).update(is_current=False)
