@@ -43,6 +43,9 @@ def build_gap_input(goal: LearningGoal) -> str:
     ]
     if goal.briefing:
         lines += ["", "## Interview briefing (confirmed by the learner)", goal.briefing]
+    from career.jobs import requirements_block  # a goal may prepare for a job opportunity
+
+    lines += requirements_block(goal)
     lines += ["", "## Declared skills (ref | name | declared level | years) — self-reported, not demonstrated"]
     lines += [
         f"{declared_ref(d.skill)} | {d.skill.name} | {d.get_level_display()} | {d.years or '?'}"
