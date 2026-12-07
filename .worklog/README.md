@@ -259,6 +259,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D19. Flashcards: the model suggests cards, code schedules them
+
+- **When:** day 5
+- **Area:** pedagogy, data
+- **Context:** understanding shown in an exercise fades without recall practice; the plan has no mechanism for it.
+- **Options considered:** let the model decide review dates; a third-party SRS library; a small SM-2 variant in our own code, with cards suggested from the lesson or written by the learner.
+- **Choice:** `Flashcard` and `Review` models and a pure `srs.schedule()` (Again → 10 minutes and lower ease; Good → 1, 3, then interval × ease days; Hard and Easy adjust). Card suggestions come from the current lesson, must test reasoning rather than trivia, and are rejected if they duplicate existing cards. A per-goal review page shows one due card at a time; the goal navigation shows the due count. Reviews never count as evidence.
+- **Why:** scheduling must be predictable and testable, which a model is not; SM-2 is well understood and fits in 40 lines. Trade-off: no per-learner tuning of the algorithm.
+- **Agent's role:** the agent implemented the scheduler with table-style tests and the review flow, and kept cards isolated per goal.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
