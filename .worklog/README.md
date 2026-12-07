@@ -115,6 +115,30 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D7. Plans are versioned snapshots; every change is a reviewed proposal; progress follows stable step keys
+
+- **When:** Dec 7
+- **Area:** data, architecture
+- **Context:** replanning must not erase valid progress, must not carry it into a step whose meaning changed, and a failed generation must not touch the current plan.
+- **Options considered:** edit the plan in place; event sourcing of plan changes; immutable plan versions plus a stored proposal with a diff.
+- **Choice:** `LearningPath` versions (one active), steps with a stable `key`. A replan stores a `PathProposal` with a computed diff (kept / changed / added / removed); nothing changes until the learner applies it in one transaction. A reused key keeps its status if objective and criteria are equal, or if the planner says the meaning is the same *and* the taught skills are unchanged; otherwise a finished step becomes "needs re-check". Old versions and notes stay as history.
+- **Why:** snapshots plus keys give "reordering keeps progress" and "changed competence needs a new check" with plain tables. Event sourcing would be heavier than the problem. Trade-off: the "same meaning" flag partly trusts the model, so code also requires identical skills.
+- **Agent's role:** the brief set the rules (diff, confirm, preserve compatible progress); the agent designed the key-based matching, the proposal model and the tests (reorder, substantive change, stale proposal, failure keeps the plan).
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
+### D8. The code computes all effort and duration figures; durations are ranges
+
+- **When:** Dec 7
+- **Area:** data, interface
+- **Context:** the plan needs total and remaining effort and a duration that follows weekly availability.
+- **Options considered:** ask the model for a duration; compute a single number from the model's per-step hours; compute a range.
+- **Choice:** the planner only estimates hours per step (validated 0.5–40 h, total ≤ 400 h). Code sums total and remaining effort and shows a week range (−15% / +35% around remaining ÷ weekly hours), recomputed live, so changing availability never regenerates the plan.
+- **Why:** models are unreliable at arithmetic and the result must react instantly to availability changes. A range is more honest than a single date. Trade-off: the margins are a fixed rule of thumb, not calibrated.
+- **Agent's role:** the agent wrote `planning.paths.estimate` and its tests; the brief asked for ranges and for no arithmetic by the model.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

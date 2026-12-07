@@ -1,0 +1,51 @@
+<li id="step-{{ step.key }}" class="{% if step == next_step %}bg-ember-50/40{% endif %}">
+  <details class="group">
+    <summary class="flex cursor-pointer list-none items-start gap-3 p-4">
+      <span class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-[11px] font-semibold
+        {% if step.status == 'done' %}border-emerald-500 bg-emerald-500 text-white{% elif step.status == 'in_progress' %}border-sky-500 text-sky-600{% else %}border-stone-300 text-stone-400{% endif %}">
+        {% if step.status == 'done' %}✓{% else %}{{ step.order|add:1 }}{% endif %}
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="flex flex-wrap items-center gap-2">
+          <span class="font-medium text-ink {% if step.status == 'done' %}text-zinc-500{% endif %}">{{ step.title }}</span>
+          <span class="tag-neutral">{{ step.get_kind_display|lower }}</span>
+          {% if step.status == 'in_progress' %}<span class="tag-prereq">in progress</span>{% endif %}
+          {% if step.needs_recheck %}<span class="tag-transfer" title="You finished an earlier version of this step, but its objective changed.">needs re-check</span>{% endif %}
+          {% if step.carried_from and step.status == 'done' %}<span class="tag-neutral" title="Progress carried over from plan v{{ step.carried_from.path.version }}">kept from v{{ step.carried_from.path.version }}</span>{% endif %}
+        </span>
+        <span class="mt-0.5 block text-sm text-zinc-600">{{ step.objective }}</span>
+        <span class="mt-1 flex flex-wrap gap-1">{% for s in step.skills.all %}<span class="tag-neutral">{{ s.name }}</span>{% endfor %}</span>
+      </span>
+      <span class="shrink-0 text-right font-mono text-xs text-stone-500">{{ step.effort_hours|floatformat:"-1" }} h</span>
+    </summary>
+    <div class="space-y-4 border-t border-stone-100 bg-stone-50/50 px-4 py-4 pl-13 text-sm">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><p class="eyebrow">Why this step</p><p class="mt-1 text-zinc-700">{{ step.rationale }}</p></div>
+        <div><p class="eyebrow">Expected outcome</p><p class="mt-1 text-zinc-700">{{ step.outcome }}</p></div>
+        <div><p class="eyebrow">Practice</p><p class="mt-1 text-zinc-700">{{ step.practice }}</p></div>
+        <div>
+          <p class="eyebrow">Done when</p>
+          <ul class="mt-1 list-disc space-y-0.5 pl-4 text-zinc-700">{% for c in step.completion_criteria %}<li>{{ c }}</li>{% endfor %}</ul>
+        </div>
+      </div>
+      {% if step.prerequisites.all %}<p class="text-xs text-stone-500">Requires: {% for p in step.prerequisites.all %}<a href="#step-{{ p.key }}" class="tag-prereq">{{ p.title }}</a> {% endfor %}</p>{% endif %}
+      {% if step.notes.all %}
+      <div>
+        <p class="eyebrow">Your notes</p>
+        <ul class="mt-1 space-y-1">{% for n in step.notes.all %}<li class="text-zinc-700"><span class="{% if n.kind == 'difficulty' %}tag-gap{% else %}tag-neutral{% endif %}">{{ n.kind }}</span> {{ n.text }} <span class="text-xs text-stone-400">{{ n.created_at|date:"M j" }}</span></li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-3">
+        <form method="post" action="{% url 'step_note' step.pk %}" class="flex min-w-64 flex-1 gap-2">{% csrf_token %}
+          <input name="text" class="input !py-1.5" placeholder="Something hard here? Note it.">
+          <button class="btn-outline btn-sm">Add difficulty</button>
+        </form>
+        <form method="post" action="{% url 'step_status' step.pk %}" class="flex gap-1">{% csrf_token %}
+          {% if step.status != 'done' %}<button name="status" value="done" class="btn-primary btn-sm">Mark done</button>{% endif %}
+          {% if step.status == 'todo' %}<button name="status" value="in_progress" class="btn-outline btn-sm">Start</button>{% endif %}
+          {% if step.status != 'todo' %}<button name="status" value="todo" class="btn-ghost btn-sm">Reset</button>{% endif %}
+        </form>
+      </div>
+    </div>
+  </details>
+</li>

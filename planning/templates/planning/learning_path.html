@@ -1,2 +1,125 @@
 {% extends "base.html" %}
-{% block content %}<h1 class="h1">learning_path</h1>{% endblock %}
+{% block title %}Learning path{% endblock %}
+{% block content %}
+{% if not path %}
+  <header class="mb-8">
+    <p class="eyebrow">Step 3</p>
+    <h1 class="h1 mt-1">Learning path</h1>
+  </header>
+  {% if open_proposal %}{% include "planning/partials/proposal_banner.html" %}{% endif %}
+  {% if offer_fallback %}{% include "planning/partials/path_fallback.html" %}{% endif %}
+  <div class="panel-pad py-14 text-center">
+    {% if not analysis %}
+      <p class="h2">First, find your gaps</p>
+      <p class="muted mx-auto mt-1 max-w-md">The planner builds steps only for what you are missing, so it needs a gap analysis.</p>
+      <a href="{% url 'gap_analysis' %}" class="btn-primary mt-5">Go to gap analysis</a>
+    {% else %}
+      <p class="h2">Build your learning path</p>
+      <p class="muted mx-auto mt-1 max-w-lg">The Learning Planner sequences foundations before practice, uses what transfers from your experience, and gives each step an objective, practice and verifiable criteria. You review it before anything is saved.</p>
+      {% if not analysis.confirmed_at %}<p class="mt-2 text-sm text-amber-700">Tip: confirm your gap analysis first so the plan reflects your corrections.</p>{% endif %}
+      <form method="post" action="{% url 'path_propose' %}" data-loading="Planning…" class="mt-6 flex flex-wrap justify-center gap-2">{% csrf_token %}
+        <button name="mode" value="graph" class="btn-outline">Build from skill graph only</button>
+        <button name="mode" value="ai" class="btn-accent" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>Generate with AI</button>
+        <p data-loading-hint hidden class="w-full text-xs text-stone-500">The planner usually needs 30–90 seconds.</p>
+      </form>
+    {% endif %}
+  </div>
+{% else %}
+  <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <div class="max-w-3xl">
+      <p class="eyebrow">Learning path · v{{ path.version }}{% if versions > 1 %} of {{ versions }}{% endif %}</p>
+      <h1 class="h1 mt-1">{{ path.title }}</h1>
+      <div class="mt-2 flex flex-wrap items-center gap-2">
+        {% if path.is_fallback %}<span class="tag-fallback">FALLBACK · no AI</span>{% else %}<span class="tag-ai">AI · Learning Planner</span>{% endif %}
+        <span class="font-mono text-[11px] text-stone-400">{{ path.created_at|date:"M j, H:i" }}</span>
+      </div>
+      <p class="mt-3 text-sm leading-relaxed text-zinc-600">{{ path.overview }}</p>
+      {% if path.change_reason %}<p class="mt-2 text-xs text-stone-500">Last update: {{ path.change_reason }}</p>{% endif %}
+    </div>
+  </header>
+
+  {% if open_proposal %}{% include "planning/partials/proposal_banner.html" %}{% endif %}
+  {% if offer_fallback %}{% include "planning/partials/path_fallback.html" %}{% endif %}
+  {% if stale_analysis %}
+    <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Your gap analysis changed after this plan was built. Update the plan to reflect it — finished steps that still apply keep their progress.</div>
+  {% endif %}
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    <div class="space-y-6 lg:col-span-2">
+      {% if next_step %}
+      <section class="rounded-lg border border-ember-500/30 bg-ember-50 p-5">
+        <p class="eyebrow !text-ember-700">Next step</p>
+        <div class="mt-1 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-lg font-semibold text-ink">{{ next_step.title }}</p>
+            <p class="text-sm text-zinc-700">{{ next_step.objective }}</p>
+          </div>
+          <div class="flex gap-2">
+            {% if next_step.status == "todo" %}
+            <form method="post" action="{% url 'step_status' next_step.pk %}">{% csrf_token %}<input type="hidden" name="status" value="in_progress"><button class="btn-outline">Start</button></form>
+            {% endif %}
+
+          </div>
+        </div>
+      </section>
+      {% elif estimate.done_steps == estimate.total_steps %}
+      <section class="rounded-lg border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
+        <p class="font-semibold">Every step is done.</p>
+        <p class="text-sm">Completing steps is not the same as mastery: check your learning state and keep practising.</p>
+      </section>
+      {% endif %}
+
+      {% for item in modules %}
+      <section>
+        <div class="mb-2">
+          <p class="eyebrow">Module {{ forloop.counter }}</p>
+          <h2 class="h2">{{ item.module.title }}</h2>
+          {% if item.module.objective %}<p class="muted">{{ item.module.objective }}</p>{% endif %}
+        </div>
+        <ol class="panel divide-y divide-stone-100">
+          {% for step in item.steps %}
+          {% include "planning/partials/step_row.html" %}
+          {% endfor %}
+        </ol>
+      </section>
+      {% endfor %}
+    </div>
+
+    <aside class="space-y-6">
+      <section class="panel-pad">
+        <h2 class="h2">Progress</h2>
+        <div class="mt-3 h-2 overflow-hidden rounded-full bg-stone-100"><div class="h-full rounded-full bg-emerald-500" style="width: {{ estimate.percent_effort }}%"></div></div>
+        <p class="mt-2 text-sm text-zinc-700"><span class="font-semibold">{{ estimate.done_steps }}</span> of {{ estimate.total_steps }} steps · {{ estimate.percent_effort }}% of the effort</p>
+        <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+          <div><dt class="eyebrow">Total</dt><dd class="font-mono text-ink">{{ estimate.total_hours }} h</dd></div>
+          <div><dt class="eyebrow">Remaining</dt><dd class="font-mono text-ink">{{ estimate.remaining_hours }} h</dd></div>
+        </dl>
+        <div class="mt-4 rounded-md bg-stone-50 p-3">
+          <p class="eyebrow">Estimated duration</p>
+          {% if estimate.remaining_hours %}
+          <p class="mt-1 text-xl font-semibold text-ink">{{ estimate.weeks_low }}–{{ estimate.weeks_high }} weeks</p>
+          {% else %}<p class="mt-1 text-xl font-semibold text-ink">Done</p>{% endif %}
+          <p class="text-xs text-stone-500">at {{ estimate.weekly_hours }} h/week. An estimate from the planner's effort figures, not a promise.</p>
+        </div>
+        <form method="post" action="{% url 'path_weekly_hours' %}" class="mt-3 flex items-end gap-2">{% csrf_token %}
+          <div class="field flex-1"><label for="hours" class="!text-xs">Hours per week</label><input id="hours" class="input" type="number" name="weekly_hours" min="1" max="60" step="0.5" value="{{ profile.weekly_hours }}"></div>
+          <button class="btn-outline">Update</button>
+        </form>
+      </section>
+
+      <section class="panel-pad">
+        <h2 class="h2">Update the plan</h2>
+        <p class="muted mt-1">Changed your goal, found something hard, or want a different focus? You will see every change before it is applied, and finished steps keep their progress when they still mean the same.</p>
+        <form method="post" action="{% url 'path_propose' %}" data-loading="Replanning…" class="mt-3 space-y-2">{% csrf_token %}
+          <textarea name="reason" rows="3" class="input" placeholder="e.g. I struggle with channels; I need more practice before the project."></textarea>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button name="mode" value="graph" class="btn-ghost btn-sm">Skill graph only</button>
+            <button name="mode" value="ai" class="btn-primary btn-sm" {% if not ai_ready %}disabled{% endif %}>Propose update</button>
+          </div>
+          <p data-loading-hint hidden class="text-xs text-stone-500">Usually 30–90 seconds.</p>
+        </form>
+      </section>
+    </aside>
+  </div>
+{% endif %}
+{% endblock %}

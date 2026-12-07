@@ -84,3 +84,131 @@ class Prerequisite(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["analysis", "skill", "requires"], name="unique_prerequisite")
         ]
+
+
+class LearningPath(models.Model):
+    """One version of the learner's plan. Older versions are kept as snapshots."""
+
+    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="paths")
+    analysis = models.ForeignKey(GapAnalysis, on_delete=models.PROTECT, related_name="paths")
+    version = models.PositiveIntegerField()
+    source = models.CharField(max_length=10, choices=Source)
+    title = models.CharField(max_length=200)
+    overview = models.TextField(blank=True)
+    change_reason = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-version"]
+        constraints = [
+            models.UniqueConstraint(fields=["profile", "version"], name="unique_path_version"),
+            models.UniqueConstraint(
+                fields=["profile"], condition=models.Q(is_active=True), name="one_active_path"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} (v{self.version})"
+
+    @property
+    def is_fallback(self) -> bool:
+        return self.source == Source.FALLBACK
+
+
+class PathModule(models.Model):
+    path = models.ForeignKey(LearningPath, on_delete=models.CASCADE, related_name="modules")
+    order = models.PositiveSmallIntegerField()
+    title = models.CharField(max_length=200)
+    objective = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["order"]
+
+
+class Step(models.Model):
+    class Kind(models.TextChoices):
+        FOUNDATION = "foundation", "Foundation"
+        WORKSHOP = "workshop", "Workshop"
+        PROJECT = "project", "Project"
+        REVIEW = "review", "Review"
+
+    class Status(models.TextChoices):
+        TODO = "todo", "To do"
+        IN_PROGRESS = "in_progress", "In progress"
+        DONE = "done", "Done"
+
+    path = models.ForeignKey(LearningPath, on_delete=models.CASCADE, related_name="steps")
+    module = models.ForeignKey(PathModule, on_delete=models.CASCADE, related_name="steps")
+    # Stable identity across plan versions; progress follows the key when the meaning holds.
+    key = models.SlugField(max_length=80)
+    order = models.PositiveSmallIntegerField()
+    kind = models.CharField(max_length=12, choices=Kind, default=Kind.FOUNDATION)
+    title = models.CharField(max_length=200)
+    objective = models.TextField()
+    rationale = models.TextField(blank=True)
+    outcome = models.TextField(blank=True)
+    practice = models.TextField(blank=True)
+    completion_criteria = models.JSONField(default=list)
+    effort_hours = models.DecimalField(max_digits=5, decimal_places=1)
+    skills = models.ManyToManyField(Skill, blank=True, related_name="+")
+    prerequisites = models.ManyToManyField("self", symmetrical=False, blank=True, related_name="unlocks")
+    status = models.CharField(max_length=12, choices=Status, default=Status.TODO)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    carried_from = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+        help_text="Same step in the previous plan version, when progress was carried over.",
+    )
+    needs_recheck = models.BooleanField(
+        default=False, help_text="Was done before, but its objective changed substantially."
+    )
+
+    class Meta:
+        ordering = ["order"]
+        constraints = [models.UniqueConstraint(fields=["path", "key"], name="unique_step_key")]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_done(self) -> bool:
+        return self.status == self.Status.DONE
+
+
+class StepNote(models.Model):
+    """Difficulties and notes recorded by the learner. Kept when the plan changes."""
+
+    class Kind(models.TextChoices):
+        DIFFICULTY = "difficulty", "Difficulty"
+        NOTE = "note", "Note"
+
+    step = models.ForeignKey(Step, on_delete=models.CASCADE, related_name="notes")
+    kind = models.CharField(max_length=12, choices=Kind, default=Kind.DIFFICULTY)
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class PathProposal(models.Model):
+    """A validated, not yet applied plan change, shown to the learner as a diff."""
+
+    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="proposals")
+    base_path = models.ForeignKey(LearningPath, null=True, on_delete=models.CASCADE, related_name="+")
+    analysis = models.ForeignKey(GapAnalysis, on_delete=models.CASCADE, related_name="+")
+    source = models.CharField(max_length=10, choices=Source)
+    reason = models.TextField(blank=True)
+    payload = models.JSONField()
+    diff = models.JSONField(default=dict)
+    applied_at = models.DateTimeField(null=True, blank=True)
+    discarded_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def is_open(self) -> bool:
+        return self.applied_at is None and self.discarded_at is None

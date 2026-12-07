@@ -1,6 +1,7 @@
 from django import forms
 
 from planning.models import RequiredSkill
+from profiles.models import LearnerProfile
 
 
 class AddRequiredSkillForm(forms.Form):
@@ -15,3 +16,9 @@ class RequiredStatusForm(forms.ModelForm):
     class Meta:
         model = RequiredSkill
         fields = ["status"]
+
+
+class WeeklyHoursForm(forms.ModelForm):
+    class Meta:
+        model = LearnerProfile
+        fields = ["weekly_hours"]

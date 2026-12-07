@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Review plan proposal{% endblock %}
+{% block content %}
+<header class="mb-6">
+  <p class="eyebrow">{% if proposal.base_path %}Plan update · from v{{ proposal.base_path.version }}{% else %}New plan{% endif %}</p>
+  <h1 class="h1 mt-1">{{ schema.title }}</h1>
+  <div class="mt-2 flex flex-wrap items-center gap-2">
+    {% if proposal.source == "fallback" %}<span class="tag-fallback">FALLBACK · no AI</span>{% else %}<span class="tag-ai">AI · Learning Planner</span>{% endif %}
+    {% if not proposal.is_open %}<span class="tag-neutral">{% if proposal.applied_at %}applied{% else %}discarded{% endif %}</span>{% endif %}
+  </div>
+  <p class="mt-3 max-w-3xl text-sm leading-relaxed text-zinc-600">{{ schema.overview }}</p>
+  {% if proposal.reason %}<p class="mt-2 text-sm text-zinc-700"><span class="font-medium">Reason:</span> {{ proposal.reason }}</p>{% endif %}
+</header>
+
+{% with c=proposal.diff.counts %}
+<section class="panel-pad mb-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-wrap gap-6 text-sm">
+      {% if proposal.base_path %}
+      <div><p class="eyebrow">Kept</p><p class="text-xl font-semibold text-ink">{{ c.kept }}</p></div>
+      <div><p class="eyebrow">Changed</p><p class="text-xl font-semibold text-amber-700">{{ c.changed }}</p></div>
+      <div><p class="eyebrow">Added</p><p class="text-xl font-semibold text-sky-700">{{ c.added }}</p></div>
+      <div><p class="eyebrow">Removed</p><p class="text-xl font-semibold text-rose-700">{{ c.removed }}</p></div>
+      <div><p class="eyebrow">Done steps kept</p><p class="text-xl font-semibold text-emerald-700">{{ c.progress_kept }}</p></div>
+      {% else %}
+      <div><p class="eyebrow">Steps</p><p class="text-xl font-semibold text-ink">{{ c.added }}</p></div>
+      {% endif %}
+      <div><p class="eyebrow">Effort</p><p class="text-xl font-semibold text-ink">{{ total_hours|floatformat:"-1" }} h</p></div>
+      <div><p class="eyebrow">Duration (est.)</p><p class="text-xl font-semibold text-ink">{{ weeks.0 }}–{{ weeks.1 }} wk</p></div>
+    </div>
+    {% if proposal.is_open %}
+    <form method="post" action="{% url 'path_proposal_decide' proposal.pk %}" class="flex gap-2">{% csrf_token %}
+      <button name="decision" value="discard" class="btn-ghost">Discard</button>
+      <button name="decision" value="apply" class="btn-accent">Apply this plan</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if proposal.base_path %}<p class="mt-3 text-xs text-stone-500">Kept steps carry their progress. A finished step whose objective changed is marked “needs re-check” instead of done. The previous version stays in history.</p>{% endif %}
+</section>
+{% endwith %}
+
+<div class="space-y-6">
+{% for module, steps in modules %}
+  <section>
+    <p class="eyebrow">Module {{ forloop.counter }}</p>
+    <h2 class="h2">{{ module.title }}</h2>
+    <p class="muted mb-2">{{ module.objective }}</p>
+    <ol class="panel divide-y divide-stone-100">
+      {% for step, ch in steps %}
+      <li class="flex gap-3 p-4">
+        <div class="w-20 shrink-0">
+          {% if ch.change == "kept" %}<span class="tag-known">kept</span>{% elif ch.change == "changed" %}<span class="tag-transfer">changed</span>{% else %}<span class="tag-prereq">{% if proposal.base_path %}added{% else %}new{% endif %}</span>{% endif %}
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="font-medium text-ink">{{ step.title }} <span class="ml-1 font-mono text-xs font-normal text-stone-400">{{ step.effort_hours }} h · {{ step.kind }}</span></p>
+          <p class="text-sm text-zinc-600">{{ step.objective }}</p>
+          <p class="mt-1 text-xs text-stone-500">{{ step.rationale }}</p>
+          {% if ch.note %}<p class="mt-1 text-xs font-medium text-amber-800">{{ ch.note }}{% if ch.progress == "done" %} · stays done{% endif %}</p>{% elif ch.progress == "done" %}<p class="mt-1 text-xs font-medium text-emerald-700">Done — progress kept</p>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% endfor %}
+{% if proposal.diff.removed %}
+  <section>
+    <h2 class="h2 mb-2">Removed from the plan</h2>
+    <ul class="panel divide-y divide-stone-100">
+      {% for r in proposal.diff.removed %}
+      <li class="flex items-center gap-3 p-4 text-sm"><span class="tag-gap">removed</span> <span class="text-zinc-700 line-through">{{ r.title }}</span>{% if r.was == "done" %}<span class="text-xs text-stone-500">you finished it; it stays in the history of v{{ proposal.base_path.version }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+</div>
+{% endblock %}

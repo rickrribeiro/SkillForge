@@ -44,3 +44,33 @@ def gap_proposal(**overrides) -> dict:
     }
     proposal.update(overrides)
     return proposal
+
+
+def step(key, skills, prerequisites=(), hours=4.0, same=False, objective=None, title=None):
+    return {
+        "key": key,
+        "title": title or key.replace("-", " ").title(),
+        "kind": "foundation",
+        "objective": objective or f"Objective of {key}",
+        "skills": list(skills),
+        "rationale": "Because.",
+        "prerequisites": list(prerequisites),
+        "effort_hours": hours,
+        "outcome": "Can do it.",
+        "practice": "Build it.",
+        "completion_criteria": [f"Show {key}"],
+        "same_meaning_as_current": same,
+    }
+
+
+def path_proposal(steps=None) -> dict:
+    steps = steps or [
+        step("go-basics", ["52"], hours=6),
+        step("goroutines", ["x-go-concurrency"], ["go-basics"], hours=5),
+        step("http-services", ["x-go-http-services"], ["go-basics"], hours=4),
+    ]
+    return {
+        "title": "Go for backend engineers",
+        "overview": "From Node.js to Go services.",
+        "modules": [{"title": "Go", "objective": "Learn Go.", "steps": steps}],
+    }
