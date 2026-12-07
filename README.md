@@ -30,6 +30,9 @@ Each learning goal is an independent journey (its own interview, analysis, plan 
 | Learning state and knowledge map | Evidence stages per skill with their basis; the goal's subgraph with prerequisites and transfer sources. |
 | Tutor | Per-step chat grounded in the lesson and your results; never sees hidden answers. |
 | Flashcards | Cards suggested from the lesson or written by you, scheduled by a deterministic spaced-repetition rule. |
+| Job opportunity | Paste a job description (kept verbatim): requirements are extracted with a quote from the text or marked inferred, mapped to the skill graph, and reviewed by you. The match says, per requirement, declared, transferable, partial gap, missing or unknown; only a correct assessed exercise makes one demonstrated. A goal created from or linked to the job passes the requirements to the gap analysis and the plan. No scraping, no employability score. |
+| Technical interviews | Adaptive interview per goal (fundamentals, system design, code reasoning, debugging or mixed): one question at a time, follow-ups that test the limits of your last answer, no answers given, end any time. A separate assessor quotes your answers for every finding. Suggestions go through the normal adaptation flow; interviews never count as exercise evidence. |
+| Career readiness | Per goal, with or without a job: what is demonstrated in exercises, only discussed in an interview, only declared, not assessed, or needs development, what evidence is missing, and the next action. Never a hiring prediction. |
 
 Slow generations run once per target: a second submit, reload or tab is told what is already running, and the page refreshes when it is done.
 
@@ -77,6 +80,7 @@ profiles/  LearnerProfile, DeclaredSkill, LearningGoal, interview, demo seed
 planning/  GapAnalysis, LearningPath versions, Steps, proposals/diffs, estimates, validation
 ai/        run_task(), Sign in with ChatGPT client, fake engine, prompts/, AIRun log
 learning/  lessons, exercises, tutor, flashcards (extensions)
+career/    job requirements and match, technical interviews and their assessment, readiness
 ```
 
 - **AI proposes, code decides.** Each agent call is `ai.engine.run_task(task, input, schema, validate)`: a versioned prompt (`ai/prompts/<task>.md`), a Pydantic contract, a timeout, retries only for recoverable failures (max 2 calls), one corrective retry when semantic validation fails, and an `AIRun` record.
@@ -88,7 +92,7 @@ learning/  lessons, exercises, tutor, flashcards (extensions)
 
 All demo data is synthetic. `var/` (database, secret key, OAuth credentials, validation exports) is git-ignored. The demo login `demo / skillforge-demo` exists only in your local database after `seed_demo`.
 
-SkillForge is meant to run locally over `http://127.0.0.1` (`DEBUG` defaults to on; `manage.py check --deploy` warns about HTTPS settings, as expected). Do not share the `runserver` console output: like any access log, it prints the one-time OAuth `code` in the sign-in callback URL.
+SkillForge is meant to run locally over `http://127.0.0.1` (`DEBUG` defaults to on; `manage.py check --deploy` warns about HTTPS settings, as expected). Logs redact OAuth codes, tokens and secrets (including the `runserver` access log), and Settings shows the connected account's email masked.
 
 ## Validation
 
