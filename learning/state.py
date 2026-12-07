@@ -102,7 +102,8 @@ def compute(analysis: GapAnalysis, path: LearningPath | None) -> list[SkillState
                     state.supported.append(f"“{title}” answered correctly {a.get_condition_display().lower()}.")
             for ad in open_adaptations:
                 if ad.step_id in ids:
-                    state.difficulties.append(f"{ad.difficulty} — suggestion waiting on “{step.title}”.")
+                    source = "from an interview, " if ad.interview_id else ""
+                    state.difficulties.append(f"{ad.difficulty} — {source}suggestion waiting on “{step.title}”.")
         states.append(state)
     return states
 
@@ -126,9 +127,11 @@ def recommendation(states: list[SkillState], path: LearningPath | None) -> dict 
 
     for s in states:
         for step in s.steps:
-            if Adaptation.objects.filter(step__in=step.lineage(), status=Adaptation.Status.PROPOSED).exists():
+            waiting = Adaptation.objects.filter(step__in=step.lineage(), status=Adaptation.Status.PROPOSED).first()
+            if waiting:
+                source = "A technical interview" if waiting.interview_id else "An exercise"
                 return {"step": step, "where": "practice",
-                        "why": f"An exercise showed difficulty with {s.skill.name}; a targeted suggestion is waiting."}
+                        "why": f"{source} showed difficulty with {s.skill.name}; a targeted suggestion is waiting."}
     for s in states:
         if s.unresolved:
             ex = s.unresolved[0]

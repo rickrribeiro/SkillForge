@@ -265,6 +265,8 @@ class InterviewTests(TestCase):
         rows = {r.name: r for r in readiness.compute(self.goal)["rows"]}
         self.assertEqual(rows["Go concurrency"].category, "develop")  # interview gap, no exercise evidence
         self.assertEqual(rows["Go concurrency"].exercise, "")
+        self.assertIn("from an interview", rows["Go concurrency"].difficulties[0])
+        self.assertIn("A technical interview", readiness.compute(self.goal)["recommendation"]["why"])
         page = self.client.get(reverse("practice", args=[adaptation.step.pk]))
         self.assertContains(page, "technical interview")
 
