@@ -223,6 +223,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D16. "Explain differently" adds a focused complement instead of rewriting the masterclass
+
+- **When:** day 5
+- **Area:** pedagogy, agent setup
+- **Context:** in the real validation run, accepting an alternative explanation regenerated the whole lesson: 142 s and about 7,000 output tokens, and the new version switched PostgreSQL driver (pgx to lib/pq), so v1 and v2 contradicted each other.
+- **Options considered:** keep full regeneration with a "focus" hint; edit the lesson in place; a separate, short explanation stored next to the lesson, with full regeneration as a distinct explicit action.
+- **Choice:** an `Explanation` record linked to the step and the lesson version it complements, produced by a new prompt that receives the full original lesson, the learner's request (delimited as data) and, from an adaptation, the assessor's misconception. It must keep the lesson's technologies and decisions, change the angle, stay within 300–900 words and end with one check question. Accepting an adaptation now creates one of these; "Rewrite masterclass" remains a separate, explicit form.
+- **Why:** the difficulty is usually one idea, so a targeted complement is cheaper and cannot drift from the lesson's choices. Reading it is not evidence: the study page and the learning state keep asking for a new answer until one is correct. Trade-off: two kinds of explanatory content to display, and an explanation can outlive the lesson version it was written for (it is labelled).
+- **Agent's role:** I specified the behaviour after reviewing the run. The agent wrote the prompt, the validation and the UI, and tests that the lesson is untouched, failures store nothing, and acceptance adds no evidence.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
