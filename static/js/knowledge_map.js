@@ -4,7 +4,7 @@
   const svg = document.getElementById("kmap");
   const detail = document.getElementById("kdetail");
   const NS = "http://www.w3.org/2000/svg";
-  const W = 190, H = 46, GX = 90, GY = 16, PAD = 16;
+  const W = 190, H = 52, GX = 56, GY = 14, PAD = 16;
   const COLORS = {
     source: ["#f5f5f4", "#d6d3d1", "#44403c"], known: ["#ecfdf5", "#34d399", "#065f46"],
     transferable: ["#fffbeb", "#f59e0b", "#78350f"], gap: ["#fff1f2", "#fb7185", "#9f1239"],
@@ -29,12 +29,26 @@
   const columns = [];
   data.nodes.forEach((n) => (columns[depth.get(n.id)] ||= []).push(n));
   const pos = new Map();
-  columns.forEach((col, x) => (col || []).forEach((n, y) => pos.set(n.id, { x: PAD + x * (W + GX), y: PAD + y * (H + GY) })));
+  // Order each column by the average row of its prerequisites, so most arrows run level instead of crossing.
+  columns.forEach((col, x) => {
+    if (!col) return;
+    if (x > 0) {
+      const row = (n) => {
+        const rows = prereqs.get(n.id).map((p) => pos.get(p)).filter(Boolean).map((p) => p.y);
+        return rows.length ? rows.reduce((a, b) => a + b, 0) / rows.length : Infinity;
+      };
+      col.sort((a, b) => row(a) - row(b));
+    }
+    col.forEach((n, y) => pos.set(n.id, { x: PAD + x * (W + GX), y: PAD + y * (H + GY) }));
+  });
   const width = PAD * 2 + columns.length * (W + GX) - GX;
   const height = PAD * 2 + Math.max(...columns.map((c) => (c || []).length)) * (H + GY) - GY;
-  svg.setAttribute("width", width);
-  svg.setAttribute("height", height);
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  // Fit the panel's width so every column is visible; on narrow screens keep a readable minimum and scroll.
+  svg.style.width = "100%";
+  svg.style.maxWidth = `${width}px`;
+  svg.style.minWidth = `${Math.min(width, 720)}px`;
+  svg.style.height = "auto";
 
   const el = (tag, attrs, parent = svg) => {
     const node = document.createElementNS(NS, tag);
@@ -55,7 +69,7 @@
       stroke: e.kind === "transfer" ? "#d97706" : "#0284c7", "stroke-width": 1.5,
       "stroke-dasharray": e.kind === "transfer" ? "4 3" : "", "marker-end": e.kind === "transfer" ? "" : "url(#arrow)",
       // Transfer lines appear for the selected skill only; with many skills they would hide the structure.
-      opacity: e.kind === "transfer" ? 0 : 0.75, "data-from": e.from, "data-to": e.to, "data-kind": e.kind, class: "kedge",
+      opacity: e.kind === "transfer" ? 0 : 0.45, "data-from": e.from, "data-to": e.to, "data-kind": e.kind, class: "kedge",
     });
   });
 
@@ -80,20 +94,37 @@
         ul.appendChild(li);
       });
     }
+    const related = new Set([n.id]);
     document.querySelectorAll(".kedge").forEach((p) => {
       const on = p.dataset.from == n.id || p.dataset.to == n.id;
-      p.setAttribute("opacity", on ? 1 : p.dataset.kind === "transfer" ? 0 : 0.2);
+      if (on) { related.add(Number(p.dataset.from)); related.add(Number(p.dataset.to)); }
+      p.setAttribute("opacity", on ? 1 : p.dataset.kind === "transfer" ? 0 : 0.12);
       p.setAttribute("stroke-width", on ? 2.5 : 1.5);
     });
+    // Fade the skills that are not connected to the selected one.
+    document.querySelectorAll(".knode").forEach((g) => g.setAttribute("opacity", related.has(Number(g.dataset.id)) ? 1 : 0.35));
   };
 
   data.nodes.forEach((n) => {
     const p = pos.get(n.id);
     const [fill, stroke, text] = COLORS[n.status] || COLORS.gap;
-    const g = el("g", { transform: `translate(${p.x},${p.y})`, tabindex: 0, role: "button", style: "cursor:pointer" });
+    const g = el("g", { transform: `translate(${p.x},${p.y})`, tabindex: 0, role: "button", style: "cursor:pointer", class: "knode", "data-id": n.id, "aria-label": n.name });
     el("rect", { width: W, height: H, rx: 8, fill, stroke, "stroke-width": 1.5 }, g);
-    const label = el("text", { x: 12, y: H / 2 + 4, fill: text, "font-size": 13, "font-weight": 600, "font-family": "Inter, system-ui, sans-serif" }, g);
-    label.textContent = n.name.length > 24 ? n.name.slice(0, 23) + "…" : n.name;
+    // Up to two lines of about 25 characters, broken at spaces; the full name is in the tooltip and the detail panel.
+    const lines = [""];
+    n.name.split(/\s+/).forEach((word) => {
+      const last = lines.length - 1;
+      if (!lines[last]) lines[last] = word;
+      else if ((lines[last] + " " + word).length <= 25) lines[last] += " " + word;
+      else lines.push(word);
+    });
+    if (lines.length > 2) lines.splice(1, lines.length - 1, lines.slice(1).join(" ").slice(0, 24) + "…");
+    else if (lines[0].length > 25) lines[0] = lines[0].slice(0, 24) + "…";
+    const label = el("text", { x: 12, y: lines.length === 1 ? H / 2 + 4 : H / 2 - 3, fill: text, "font-size": 12.5, "font-weight": 600, "font-family": "Inter, system-ui, sans-serif" }, g);
+    lines.forEach((line, i) => {
+      const t = el("tspan", { x: 12, dy: i ? 15 : 0 }, label);
+      t.textContent = line;
+    });
     const title = el("title", {}, g);
     title.textContent = n.name;
     g.addEventListener("click", () => show(n));

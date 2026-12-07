@@ -7,11 +7,11 @@
 <nav class="mb-4 flex flex-wrap items-center gap-2 text-xs text-stone-500">
   <a href="{% url 'learning_path' goal.pk %}" class="hover:text-ink">Learning path</a><span>/</span><span>{{ step.module.title }}</span>
 </nav>
-<header class="mb-4">
+{% include "learning/_tabs.html" %}
+<header class="mb-6">
   <h1 class="h1">{{ step.title }}</h1>
   <p class="mt-1 text-zinc-600">{{ step.objective }}</p>
 </header>
-{% include "learning/_tabs.html" %}
 
 {% if adaptation %}
 <section class="mb-8 rounded-lg border border-violet-200 bg-violet-50/60 p-5">

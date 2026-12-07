@@ -20,9 +20,8 @@
 
 <div class="grid gap-4 lg:grid-cols-2">
   {% for s in active %}
-  <div class="relative">
-    {% include "profiles/partials/goal_card.html" with s=s %}
-    {% if s.goal.pk == current_id %}<span class="absolute -top-2 left-4 rounded bg-ember-600 px-1.5 py-0.5 font-mono text-[10px] uppercase text-white">active</span>{% endif %}
+  <div class="flex flex-col">
+    {% if s.goal.pk == current_id %}{% include "profiles/partials/goal_card.html" with s=s current=True %}{% else %}{% include "profiles/partials/goal_card.html" with s=s %}{% endif %}
     <details class="mt-1 px-1 text-sm">
       <summary class="cursor-pointer text-xs text-stone-500">Manage</summary>
       <div class="mt-2 flex flex-wrap items-center gap-2">
