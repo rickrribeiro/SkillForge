@@ -199,6 +199,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D14. Learning state as a ladder of evidence stages with their basis; the map shows only the goal subgraph
+
+- **When:** day 4
+- **Area:** pedagogy, interface
+- **Context:** learners and judges need to see where each skill stands and why the app recommends the next action, without invented mastery percentages.
+- **Options considered:** a per-skill mastery percentage; a single status per step; six separate stages (declared, studied, completed, understanding, application, autonomy) each backed by a concrete record. For the map: render the whole taxonomy; Mermaid; a small custom SVG of the goal's subgraph.
+- **Choice:** `learning/state.py` computes stages per required skill from profile, lessons, step status and assessed attempts, keeps the sentence that justifies each stage, lists difficulties (misconceptions, waiting suggestions) and answers given with help separately, and derives the recommended next action with its reason. Counts are shown against their denominator. The knowledge map draws required skills, their contextual prerequisites and transfer sources with a layered SVG (about 120 lines of JS, text set via `textContent`), colours from the same state, and a detail panel with rationale and linked steps.
+- **Why:** in the previous project, reporting completion, study and demonstrated mastery as separate measures was what kept progress honest. A full taxonomy or Mermaid would either show hundreds of irrelevant nodes or not support selection safely in strict mode. Trade-off: the layout is simple (layers by prerequisite depth), fine for a dozen nodes, not for large graphs.
+- **Agent's role:** the agent designed the stage rules and the SVG map, and wrote tests that reading and completion never count as demonstration and that only unaided correct application shows autonomy.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

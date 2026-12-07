@@ -6,11 +6,13 @@ from django.views.decorators.http import require_POST
 
 from ai.engine import ai_available
 from ai.errors import AIError, ValidationFailed
-from learning import practice, services
+from learning import practice, services, state
 from learning.models import Adaptation, Exercise
 from learning.rendering import render_markdown
 from planning import paths
+from planning.gaps import current_analysis
 from planning.models import Step
+from profiles.services import get_or_create_profile
 
 
 def own_step(request, pk) -> Step:
@@ -160,3 +162,69 @@ def adaptation_decide(request, pk):
     if kind == "proposal":
         return redirect("path_proposal", pk=value.pk)
     return redirect("study", pk=value.pk)
+
+
+# --- learning state (E8) and knowledge map (E2) ---------------------------------
+
+
+def _analysis_and_path(request):
+    profile = get_or_create_profile(request.user)
+    return profile, current_analysis(profile), paths.active_path(profile)
+
+
+@login_required
+def learning_state(request):
+    profile, analysis, path = _analysis_and_path(request)
+    states = state.compute(analysis, path) if analysis else []
+    return render(
+        request,
+        "learning/state.html",
+        {
+            "profile": profile,
+            "analysis": analysis,
+            "states": states,
+            "summary": state.summary(states),
+            "recommendation": state.recommendation(states, path),
+            "stages": state.STAGES,
+        },
+    )
+
+
+@login_required
+def knowledge_map(request):
+    profile, analysis, path = _analysis_and_path(request)
+    graph = knowledge_graph(analysis, path) if analysis else None
+    return render(request, "learning/map.html", {"analysis": analysis, "graph": graph})
+
+
+def knowledge_graph(analysis, path) -> dict:
+    """Only the goal's subgraph: required skills, their contextual prerequisites and transfer sources."""
+    states = {s.required.skill_id: s for s in state.compute(analysis, path)}
+    nodes, edges = {}, []
+    for skill_id, s in states.items():
+        r = s.required
+        if s.stage in ("autonomy", "application", "understanding"):
+            status = "demonstrated"
+        elif any(st.status == Step.Status.IN_PROGRESS for st in s.steps) or "studied" in s.evidence:
+            status = "learning"
+        else:
+            status = r.status
+        nodes[skill_id] = {
+            "id": skill_id, "name": r.skill.name, "status": status, "classification": r.get_status_display(),
+            "official": r.skill.is_official, "rationale": r.rationale, "transfer": r.transfer_note,
+            "stage": s.stage_label,
+            "steps": [{"title": st.title, "url": reverse("study", args=[st.pk]), "status": st.get_status_display()} for st in s.steps],
+        }
+        for source in r.transfers_from.all():
+            if source.pk == skill_id:
+                continue
+            nodes.setdefault(source.pk, {
+                "id": source.pk, "name": source.name, "status": "source", "classification": "Your current skill",
+                "official": source.is_official, "rationale": "Declared in your profile; used as a bridge.",
+                "transfer": "", "stage": "Declared", "steps": [],
+            })
+            edges.append({"from": source.pk, "to": skill_id, "kind": "transfer"})
+    for p in analysis.prerequisites.all():
+        if p.skill_id in nodes and p.requires_id in nodes:
+            edges.append({"from": p.requires_id, "to": p.skill_id, "kind": "prerequisite"})
+    return {"nodes": list(nodes.values()), "edges": edges}
