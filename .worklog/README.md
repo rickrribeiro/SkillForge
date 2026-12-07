@@ -67,6 +67,30 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D3. Use the learner's ChatGPT plan through the official Sign in with ChatGPT open-source flow
+
+- **When:** Dec 7
+- **Area:** agent setup, security
+- **Context:** the agent feature needs a real LLM. I wanted to use a ChatGPT subscription rather than a paid API key, without reusing credentials from other tools.
+- **Options considered:** OpenAI API key from an environment variable; reusing Codex CLI credentials; the documented Sign in with ChatGPT flow for open-source, locally hosted apps.
+- **Choice:** the documented flow: OAuth 2.0 + PKCE on a `127.0.0.1` loopback callback, per-install client registration (`dynamic_agent_client` → issued `client_id`), ID-token verification against JWKS, rotating refresh, revocation on disconnect, models listed from `/v1/models`, calls to `POST /v1/responses` with `stream` and `store=false`.
+- **Why:** it is the officially supported path for this kind of app, needs no secret in the repo, and judges can connect their own account. Tokens live in `var/openai_credentials.json` (0600), outside the product DB and logs. Structured outputs are not documented for this route, so the engine asks for a strict JSON schema and, if the route answers `unsupported`, retries with the schema in the instructions; Pydantic validates both. Trade-off: the app must be opened at `127.0.0.1`, and the flow is a preview that may change. No automatic fallback to a paid API.
+- **Agent's role:** I asked the agent to read the current official docs before implementing; it had a sub-agent read them, fetched the OIDC discovery document, implemented `ai/siwc.py` and the settings page, and flagged what the docs leave open (structured outputs, port rules).
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
+### D4. One task runner: versioned prompt, Pydantic contract, bounded retries, deterministic validation, run log
+
+- **When:** Dec 7
+- **Area:** agent setup, reliability
+- **Context:** judges check behaviour when the LLM fails. Several agents (gap analyst, planner, lesson author, assessor) need the same guarantees.
+- **Options considered:** trust and store the model's answer directly; an agent framework; a small in-house runner every task goes through.
+- **Choice:** `ai.engine.run_task(task, input, schema, validate)`: loads `ai/prompts/<task>.md` (one current version each), honours an explicit *simulated outage* switch, retries only recoverable failures (timeout, unavailable, rate limit, incomplete, off-contract) up to 2 calls, gives one corrective retry listing semantic validation problems, never retries usage-limit/auth/eligibility errors, and records an `AIRun`. A `FakeEngine` replays scripted answers for tests.
+- **Why:** in a previous personal project I found that letting the model propose and deterministic code validate and persist was what kept plans trustworthy; this applies that lesson with a fraction of the machinery. An agent framework would add dependencies without adding these guarantees. Trade-off: no streaming to the UI; calls block a request until done.
+- **Agent's role:** the agent proposed the failure taxonomy and the runner and wrote tests for retries, bounds, contract and semantic failures and the outage switch.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

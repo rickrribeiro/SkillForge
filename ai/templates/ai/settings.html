@@ -1,2 +1,76 @@
 {% extends "base.html" %}
-{% block content %}<h1 class="h1">Settings</h1>{% endblock %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<header class="mb-8">
+  <p class="eyebrow">Settings</p>
+  <h1 class="h1 mt-1">AI connection</h1>
+  <p class="muted mt-1 max-w-2xl">SkillForge uses your own ChatGPT plan through the official <em>Sign in with ChatGPT</em> flow. Tokens are kept in a private file on this machine, never in the database.</p>
+</header>
+
+<div class="grid gap-6 lg:grid-cols-5">
+  <section class="panel-pad space-y-4 lg:col-span-3">
+    {% if engine == "fake" %}
+      <div class="rounded-md border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900">
+        <p class="font-medium">Fake engine active</p>
+        <p class="mt-1">The server runs with <code class="font-mono">SKILLFORGE_AI_ENGINE=fake</code>. No model is called; AI features answer only with scripted test data or fall back to the skill graph.</p>
+      </div>
+    {% endif %}
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <h2 class="h2">ChatGPT</h2>
+        {% if connection %}
+          <p class="mt-1 text-sm text-zinc-700">Connected{% if connection.email %} as <span class="font-medium">{{ connection.email }}</span>{% endif %}.</p>
+          {% if connection.plan_usage %}
+            <p class="mt-1 text-sm text-emerald-700">Using your ChatGPT plan · <a class="underline" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">Manage usage</a></p>
+          {% else %}
+            <p class="mt-1 text-sm text-amber-700">Plan usage was not granted. Reconnect and allow it to enable AI features.</p>
+          {% endif %}
+        {% else %}
+          <p class="mt-1 text-sm text-stone-500">Not connected. Without a connection every AI feature offers a clearly labelled fallback built from the skill graph.</p>
+        {% endif %}
+      </div>
+      {% if connection %}
+        <form method="post" action="{% url 'openai_disconnect' %}">{% csrf_token %}<button class="btn-outline">Disconnect</button></form>
+      {% else %}
+        <form method="post" action="{% url 'openai_connect' %}">{% csrf_token %}<button class="btn-primary" {% if not on_loopback %}disabled{% endif %}>Sign in with ChatGPT</button></form>
+      {% endif %}
+    </div>
+    {% if not on_loopback and not connection %}<p class="text-xs text-amber-700">ChatGPT only redirects back to a loopback address. Open this page at <span class="font-mono">http://127.0.0.1:8000</span>.</p>{% endif %}
+    {% if models_error %}<p class="text-sm text-rose-600">{{ models_error }}</p>{% endif %}
+
+    <form method="post" class="space-y-4 border-t border-stone-100 pt-4">{% csrf_token %}
+      <div class="field">
+        <label for="{{ form.model.id_for_label }}">Model</label>
+        {{ form.model }}
+        <p class="help">Listed from your account (<span class="font-mono">GET /v1/models</span>). Nothing is hard-coded.</p>
+      </div>
+      <label class="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50/60 p-3">
+        <input type="checkbox" name="simulate_outage" class="mt-1" {% if form.instance.simulate_outage %}checked{% endif %}>
+        <span>
+          <span class="block text-sm font-medium text-amber-900">Simulate AI outage (demo switch)</span>
+          <span class="block text-xs text-amber-800">Every AI call fails immediately as if the service were down, without touching credentials. Use it to see fallbacks and that valid plans are never replaced.</span>
+        </span>
+      </label>
+      <div class="flex justify-end"><button class="btn-primary">Save</button></div>
+    </form>
+  </section>
+
+  <section class="panel-pad lg:col-span-2">
+    <h2 class="h2">Recent AI runs</h2>
+    <p class="muted mb-3">Every agent task is logged with attempts and outcome. Prompts and tokens are not stored.</p>
+    <ul class="divide-y divide-stone-100 text-sm">
+      {% for run in runs %}
+      <li class="flex items-center justify-between gap-2 py-2">
+        <div class="min-w-0">
+          <p class="font-mono text-xs text-ink">{{ run.task }} <span class="text-stone-400">v{{ run.prompt_version }}</span></p>
+          <p class="truncate text-xs text-stone-500">{{ run.created_at|timesince }} ago · {{ run.attempts }} attempt{{ run.attempts|pluralize }} · {{ run.duration_ms }} ms{% if run.failure_kind %} · {{ run.get_failure_kind_display }}{% endif %}</p>
+        </div>
+        {% if run.status == "succeeded" %}<span class="tag-known">ok</span>{% else %}<span class="tag-gap">failed</span>{% endif %}
+      </li>
+      {% empty %}
+      <li class="py-6 text-center text-sm text-stone-500">No AI runs yet.</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

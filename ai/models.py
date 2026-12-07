@@ -1,3 +1,47 @@
+from django.conf import settings
 from django.db import models
 
-# Create your models here.
+from ai.errors import FailureKind
+
+
+class AISettings(models.Model):
+    """Non-secret, install-wide AI settings. Credentials live in var/, never here."""
+
+    model = models.CharField(max_length=100, blank=True, help_text="Model slug from /v1/models.")
+    simulate_outage = models.BooleanField(
+        default=False, help_text="Demo switch: every AI call fails as if the service were down."
+    )
+
+    class Meta:
+        verbose_name_plural = "AI settings"
+
+    @classmethod
+    def load(cls) -> "AISettings":
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+class AIRun(models.Model):
+    """One logical AI task (possibly several attempts). Used for indicators and audits."""
+
+    class Status(models.TextChoices):
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    task = models.CharField(max_length=40)
+    engine = models.CharField(max_length=20)
+    model = models.CharField(max_length=100, blank=True)
+    prompt_version = models.CharField(max_length=20, blank=True)
+    status = models.CharField(max_length=10, choices=Status)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    duration_ms = models.PositiveIntegerField(default=0)
+    failure_kind = models.CharField(max_length=20, choices=FailureKind, blank=True)
+    failure_detail = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.task} {self.status}"
