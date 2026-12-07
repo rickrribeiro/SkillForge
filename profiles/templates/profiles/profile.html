@@ -8,7 +8,7 @@
 </header>
 
 <div class="grid gap-6 lg:grid-cols-5">
-  <section class="panel-pad lg:col-span-2" id="skills">
+  <section class="panel-pad lg:col-span-3" id="skills">
     <div class="mb-4 flex items-baseline justify-between">
       <h2 class="h2">Current skills</h2>
       <span class="eyebrow">declared</span>
@@ -17,11 +17,11 @@
     <div id="skill-list">{% include "profiles/partials/skill_list.html" %}</div>
   </section>
 
-  <section class="panel-pad lg:col-span-3">
+  <section class="panel-pad self-start lg:col-span-2">
     <form method="post" class="space-y-5">{% csrf_token %}
       <h2 class="h2">Experience</h2>
-      <div class="grid gap-4 sm:grid-cols-3">
-        {% include "partials/field.html" with field=form.current_role class="sm:col-span-2" %}
+      <div class="grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+        {% include "partials/field.html" with field=form.current_role class="sm:col-span-2 lg:col-span-1 xl:col-span-2" %}
         {% include "partials/field.html" with field=form.years_experience %}
       </div>
       {% include "partials/field.html" with field=form.experience_summary %}

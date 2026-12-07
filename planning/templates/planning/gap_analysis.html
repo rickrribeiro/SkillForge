@@ -69,7 +69,7 @@
           <div class="sm:col-span-4">
             <p class="font-medium text-ink">{{ r.skill.name }}</p>
             <p class="mt-0.5 flex flex-wrap gap-1">
-              {% if r.skill.is_official %}<span class="tag-neutral">graph #{{ r.skill.official_id }}</span>{% else %}<span class="tag-neutral">extended{% if r.skill.parent %} · {{ r.skill.parent.name }}{% endif %}</span>{% endif %}
+              {% if r.skill.parent %}<span class="tag-neutral">{{ r.skill.parent.name }}</span>{% endif %}{% if not r.skill.is_official %}<span class="tag-neutral" title="Finer knowledge added for this goal; not in the skill graph">goal-specific</span>{% endif %}
               {% if r.importance == "supporting" %}<span class="tag-neutral">supporting</span>{% endif %}
               {% if r.edited_by_learner %}<span class="tag-neutral">edited by you</span>{% endif %}
             </p>

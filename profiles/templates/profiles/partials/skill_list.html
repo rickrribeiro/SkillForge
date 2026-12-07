@@ -1,24 +1,39 @@
-<form hx-post="{% url 'profile_skill_add' %}" hx-target="#skill-list" class="mb-4 grid grid-cols-6 gap-2">
-  <input class="input col-span-6 sm:col-span-3" name="name" list="skill-names" placeholder="e.g. Node.js, PostgreSQL, gRPC" required value="{{ skill_form.name.value|default_if_none:'' }}">
-  <select class="input col-span-3 sm:col-span-2" name="level">{% for v, l in skill_form.fields.level.choices %}<option value="{{ v }}" {% if v == 2 %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-  <input class="input col-span-2 sm:col-span-1" name="years" type="number" min="0" max="50" placeholder="yrs">
-  <button class="btn-outline col-span-1 justify-center sm:col-span-6">Add skill</button>
-  {% for e in skill_form.name.errors %}<p class="col-span-6 text-xs text-rose-600">{{ e }}</p>{% endfor %}
+<form hx-post="{% url 'profile_skill_add' %}" hx-target="#skill-list" class="mb-5 rounded-lg border border-stone-200 bg-stone-50 p-3">
+  <label for="new-skill" class="text-xs font-medium text-zinc-700">Add a skill</label>
+  <div class="mt-1 grid grid-cols-6 gap-2">
+    <input id="new-skill" class="input col-span-6 sm:col-span-3" name="name" list="skill-names" autocomplete="off" placeholder="Start typing: Node.js, PostgreSQL, gRPC…" required value="{{ skill_form.name.value|default_if_none:'' }}">
+    <label class="sr-only" for="new-level">Level</label>
+    <select id="new-level" class="input col-span-3 sm:col-span-2" name="level">{% for v, l in skill_form.fields.level.choices %}<option value="{{ v }}" {% if v == 2 %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <label class="sr-only" for="new-years">Years</label>
+    <input id="new-years" class="input col-span-2 sm:col-span-1" name="years" type="number" min="0" max="50" placeholder="years">
+  </div>
+  <div class="mt-2 flex items-center justify-between gap-2">
+    <p class="text-[11px] text-stone-500">Names from the skill graph are matched; anything else becomes a private skill of yours.</p>
+    <button class="btn-primary btn-sm shrink-0">Add</button>
+  </div>
+  {% for e in skill_form.name.errors %}<p class="mt-1 text-xs text-rose-600">{{ e }}</p>{% endfor %}
 </form>
-<ul class="divide-y divide-stone-100">
-  {% for d in profile.skills.all %}
-  <li class="flex items-center gap-3 py-2">
-    <div class="min-w-0 flex-1">
-      <p class="truncate text-sm font-medium text-ink">{{ d.skill.name }}</p>
-      <p class="font-mono text-[11px] text-stone-400">{% if d.skill.is_official %}graph #{{ d.skill.official_id }}{% if d.skill.parent %} · {{ d.skill.parent.name }}{% endif %}{% else %}extended skill{% endif %}</p>
-    </div>
-    <form hx-post="{% url 'profile_skill_update' d.pk %}" hx-target="#skill-list" hx-trigger="change" class="flex items-center gap-1">
-      <select name="level" class="rounded border border-stone-200 bg-white px-1.5 py-1 text-xs">{% for v, l in d.Level.choices %}<option value="{{ v }}" {% if v == d.level %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-      <input name="years" type="number" min="0" max="50" value="{{ d.years|default_if_none:'' }}" placeholder="yrs" class="w-14 rounded border border-stone-200 px-1.5 py-1 text-xs">
-    </form>
-    <button hx-post="{% url 'profile_skill_remove' d.pk %}" hx-target="#skill-list" class="text-stone-400 hover:text-rose-600" title="Remove {{ d.skill.name }}" aria-label="Remove {{ d.skill.name }}">✕</button>
-  </li>
+<div class="grid gap-x-8 gap-y-4 xl:grid-cols-2">
+  {% for category, declared in skill_groups %}
+  <section>
+    <p class="eyebrow">{{ category }}</p>
+    <ul class="mt-1 divide-y divide-stone-100">
+      {% for d in declared %}
+      <li class="flex items-center gap-3 py-2">
+        <p class="min-w-0 flex-1 truncate text-sm font-medium text-ink" title="{% if d.skill.is_official %}From the skill graph{% else %}Your own skill{% endif %}">{{ d.skill.name }}</p>
+        {% url 'profile_skill_update' d.pk as level_url %}
+        {% include "profiles/partials/level_meter.html" with d=d form_url=level_url %}
+        <form hx-post="{% url 'profile_skill_update' d.pk %}" hx-target="#skill-list" hx-trigger="change" class="hidden sm:block">
+          <input type="hidden" name="level" value="{{ d.level }}">
+          <label class="sr-only" for="years-{{ d.pk }}">Years with {{ d.skill.name }}</label>
+          <input id="years-{{ d.pk }}" name="years" type="number" min="0" max="50" value="{{ d.years|default_if_none:'' }}" placeholder="yrs" class="w-14 rounded border border-stone-200 px-1.5 py-1 text-xs">
+        </form>
+        <button hx-post="{% url 'profile_skill_remove' d.pk %}" hx-target="#skill-list" hx-confirm="Remove {{ d.skill.name }}?" class="text-stone-400 hover:text-rose-600" title="Remove {{ d.skill.name }}" aria-label="Remove {{ d.skill.name }}">✕</button>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
   {% empty %}
-  <li class="py-6 text-center"><p class="text-sm text-stone-500">No skills yet.</p><p class="text-xs text-stone-400">Start with the ones you use every week.</p></li>
+  <p class="py-6 text-center text-sm text-stone-500">No skills yet. Start with the ones you use every week.</p>
   {% endfor %}
-</ul>
+</div>
