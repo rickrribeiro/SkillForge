@@ -6,6 +6,7 @@
   <title>{% block title %}SkillForge{% endblock %} · SkillForge</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body class="h-full font-sans text-zinc-800 antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>

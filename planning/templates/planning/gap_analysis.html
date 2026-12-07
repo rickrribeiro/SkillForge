@@ -1,2 +1,118 @@
 {% extends "base.html" %}
-{% block content %}<h1 class="h1">gap_analysis</h1>{% endblock %}
+{% block title %}Gap analysis{% endblock %}
+{% block content %}
+<header class="mb-8 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="eyebrow">Step 2</p>
+    <h1 class="h1 mt-1">Gap analysis</h1>
+    <p class="muted mt-1 max-w-2xl">What your goal requires, compared with what you declared. Correct anything that looks wrong: you know your experience better than any model.</p>
+  </div>
+  {% if profile.has_goal %}
+  <form method="post" action="{% url 'gap_run' %}" data-loading="Analyzing your goal…" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+    {% if analysis %}<span class="hidden text-xs text-stone-500 sm:inline">Re-running replaces the current list (kept in history).</span>{% endif %}
+    <button name="mode" value="graph" class="btn-outline" title="Deterministic, uses only the skill graph">Use skill graph only</button>
+    <button name="mode" value="ai" class="btn-accent" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>{% if analysis %}Re-run AI analysis{% else %}Run AI analysis{% endif %}</button>
+    <p data-loading-hint hidden class="w-full text-right text-xs text-stone-500">The Gap Analyst usually needs 20–60 seconds.</p>
+  </form>
+  {% endif %}
+</header>
+
+{% if offer_fallback %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
+  <div class="text-sm text-amber-900">
+    <p class="font-medium">The AI could not produce a valid analysis.</p>
+    <p>You can continue with a deterministic analysis built only from the official skill graph and your profile. It will be labelled as fallback.</p>
+  </div>
+  <form method="post" action="{% url 'gap_run' %}">{% csrf_token %}<button name="mode" value="graph" class="btn-primary">Use skill-graph fallback</button></form>
+</div>
+{% endif %}
+
+{% if not profile.has_goal %}
+  <div class="panel-pad py-16 text-center">
+    <p class="h2">Start with your goal</p>
+    <p class="muted mx-auto mt-1 max-w-md">The analysis compares your declared skills with what a concrete goal requires.</p>
+    <a href="{% url 'profile' %}" class="btn-primary mt-5">Complete your profile</a>
+  </div>
+{% elif not analysis %}
+  <div class="panel-pad py-16 text-center">
+    <p class="h2">No analysis yet</p>
+    <p class="muted mx-auto mt-1 max-w-lg">The AI reads your goal and declared skills, maps them onto the official skill graph, adds the finer knowledge the graph lacks, and explains what transfers from your experience — and what does not.</p>
+  </div>
+{% else %}
+  <section class="panel-pad mb-6">
+    <div class="flex flex-wrap items-center gap-2">
+      {% if analysis.is_fallback %}<span class="tag-fallback">FALLBACK · no AI</span>{% else %}<span class="tag-ai">AI · Gap Analyst</span>{% endif %}
+      <span class="font-mono text-[11px] text-stone-400">{{ analysis.created_at|date:"M j, H:i" }}</span>
+      {% if analysis.confirmed_at %}<span class="tag-known">confirmed</span>{% endif %}
+    </div>
+    <p class="mt-3 text-[15px] leading-relaxed text-ink">{{ analysis.goal_interpretation }}</p>
+    <p class="mt-2 text-sm leading-relaxed text-zinc-600">{{ analysis.summary }}</p>
+    {% if analysis.goal_snapshot != profile.goal %}
+      <p class="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Your goal changed since this analysis. Re-run it to update the required skills.</p>
+    {% endif %}
+  </section>
+
+  <div class="space-y-6">
+  {% for group in groups %}
+    <section>
+      <div class="mb-2 flex items-center gap-2">
+        {% if group.status == "gap" %}<span class="tag-gap">gap</span>{% elif group.status == "transferable" %}<span class="tag-transfer">transferable</span>{% else %}<span class="tag-known">covered</span>{% endif %}
+        <h2 class="h2">{{ group.label }}</h2>
+        <span class="text-sm text-stone-400">{{ group.rows|length }}</span>
+      </div>
+      <div class="panel divide-y divide-stone-100">
+        {% for r in group.rows %}
+        <article class="grid gap-3 p-4 sm:grid-cols-12">
+          <div class="sm:col-span-4">
+            <p class="font-medium text-ink">{{ r.skill.name }}</p>
+            <p class="mt-0.5 flex flex-wrap gap-1">
+              {% if r.skill.is_official %}<span class="tag-neutral">graph #{{ r.skill.official_id }}</span>{% else %}<span class="tag-neutral">extended{% if r.skill.parent %} · {{ r.skill.parent.name }}{% endif %}</span>{% endif %}
+              {% if r.importance == "supporting" %}<span class="tag-neutral">supporting</span>{% endif %}
+              {% if r.edited_by_learner %}<span class="tag-neutral">edited by you</span>{% endif %}
+            </p>
+            {% if r.prereq_list %}<p class="mt-2 text-xs text-stone-500">After: {% for p in r.prereq_list %}<span class="tag-prereq">{{ p.name }}</span> {% endfor %}</p>{% endif %}
+          </div>
+          <div class="text-sm leading-relaxed text-zinc-700 sm:col-span-6">
+            <p>{{ r.rationale }}</p>
+            {% if r.transfer_note %}
+              <p class="mt-2 rounded-md bg-amber-50/70 px-3 py-2 text-[13px] text-amber-950"><span class="font-medium">From {% for s in r.transfers_from.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}:</span> {{ r.transfer_note }}</p>
+            {% endif %}
+          </div>
+          <div class="flex items-start justify-end gap-2 sm:col-span-2">
+            <form method="post" action="{% url 'gap_skill_status' r.pk %}">{% csrf_token %}
+              <select name="status" onchange="this.form.submit()" class="rounded border border-stone-200 bg-white px-1.5 py-1 text-xs" aria-label="Classification of {{ r.skill.name }}">
+                {% for v, l in r.Status.choices %}<option value="{{ v }}" {% if v == r.status %}selected{% endif %}>{{ l }}</option>{% endfor %}
+              </select>
+            </form>
+            <form method="post" action="{% url 'gap_skill_remove' r.pk %}">{% csrf_token %}<button class="px-1 text-stone-400 hover:text-rose-600" title="Remove" aria-label="Remove {{ r.skill.name }}">✕</button></form>
+          </div>
+        </article>
+        {% empty %}
+        <p class="p-4 text-sm text-stone-400">None.</p>
+        {% endfor %}
+      </div>
+    </section>
+  {% endfor %}
+  </div>
+
+  <section class="mt-6 grid gap-4 lg:grid-cols-2">
+    <form method="post" action="{% url 'gap_skill_add' %}" class="panel-pad">{% csrf_token %}
+      <h2 class="h2">Add a required skill</h2>
+      <p class="muted mb-3">Pick from the skill graph or type something it lacks.</p>
+      <datalist id="skill-names">{% for n in skill_names %}<option value="{{ n }}">{% endfor %}</datalist>
+      <div class="flex gap-2">
+        <input name="name" list="skill-names" class="input" placeholder="e.g. gRPC" required>
+        <select name="status" class="input w-44">{% for v, l in add_form.fields.status.choices %}<option value="{{ v }}" {% if v == "gap" %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+        <button class="btn-outline">Add</button>
+      </div>
+    </form>
+    <div class="panel-pad flex flex-col justify-between">
+      <div>
+        <h2 class="h2">Looks right?</h2>
+        <p class="muted">Confirming tells the planner to build your learning path from this list.</p>
+      </div>
+      <form method="post" action="{% url 'gap_confirm' %}" class="mt-3 flex justify-end">{% csrf_token %}<button class="btn-primary">Confirm and plan →</button></form>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

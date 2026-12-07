@@ -91,6 +91,30 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D5. Classify required skills as known / transferable / gap, with the rules enforced in code
+
+- **When:** Dec 7
+- **Area:** data, agent setup
+- **Context:** a Node.js developer learning Go should not relearn REST, yet Node experience proves nothing about goroutines. The classification has to say both things and stay honest.
+- **Options considered:** a numeric match score per skill; a binary has/missing split; three statuses with the carried-over part spelled out.
+- **Choice:** each required skill is `known`, `transferable` (with `transfers_from` declared skills and a note on what does and does not carry over) or `gap`. The validator rejects `known` for anything the learner did not declare, `transferable` without a declared source, unknown refs, duplicates and prerequisite cycles. Learners can reclassify, add and remove skills; edits are flagged.
+- **Why:** scores invite false precision from a model's impression; three statuses with a written reason are checkable by the learner and by code. Trade-off: no gradation inside "transferable".
+- **Agent's role:** the brief stated the principle ("adjacent knowledge is not mastery"); the agent turned it into validation rules, wrote the Gap Analyst prompt and the tests for each rule.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
+### D6. When the AI fails, keep the last valid result and offer a labelled skill-graph fallback
+
+- **When:** Dec 7
+- **Area:** reliability, interface
+- **Context:** an AI failure must not wipe a good analysis or path, and the learner should still be able to move on.
+- **Options considered:** show an error only; silently switch to a deterministic result; keep the current result and offer the deterministic one explicitly.
+- **Choice:** results are written in one transaction only after validation, so failures leave the current data untouched. The UI names the failure (timeout, usage limit, outage switch…) and offers a "skill graph only" alternative built from target skills, declared skills and graph categories, always shown with a FALLBACK label.
+- **Why:** silent substitution would hide that personalization is missing; an error alone strands the learner. Trade-off: the fallback is coarse (no finer knowledge, no prerequisites).
+- **Agent's role:** the agent proposed offering rather than auto-applying the fallback and wrote the tests that a failed run keeps the previous analysis and persists nothing partial.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
