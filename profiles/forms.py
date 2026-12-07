@@ -43,6 +43,7 @@ class GoalForm(forms.ModelForm):
         self.fields["goal"].required = True
         self.fields["name"].required = False
         self.fields["name"].help_text = "Optional. Defaults to the target skills."
+        self.fields["goal"].help_text = "The role, project or capability you are aiming for, not only the technology."
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "input")
 

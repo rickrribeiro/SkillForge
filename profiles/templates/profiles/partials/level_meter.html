@@ -1,5 +1,5 @@
 {# Proficiency meter: 4 segments. Interactive when `form_url` is given (HTMX), read-only otherwise. #}
-<div class="flex items-center gap-1" role="group" aria-label="Level for {{ d.skill.name }}: {{ d.get_level_display }}">
+<div class="flex shrink-0 items-center gap-1" role="group" aria-label="Level for {{ d.skill.name }}: {{ d.get_level_display }}">
   {% for v, l in d.Level.choices %}
     {% if form_url %}
     <button hx-post="{{ form_url }}" hx-vals='{"level": "{{ v }}", "years": "{{ d.years|default_if_none:'' }}"}' hx-target="#skill-list"
@@ -9,5 +9,5 @@
     <span class="h-2 w-5 rounded-sm {% if v <= d.level %}bg-ember-600{% else %}bg-stone-200{% endif %}"></span>
     {% endif %}
   {% endfor %}
-  <span class="ml-1 w-20 text-[11px] text-stone-500">{{ d.get_level_display }}</span>
+  <span class="ml-1 w-16 text-[11px] text-stone-500">{{ d.get_level_display }}</span>
 </div>

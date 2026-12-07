@@ -13,14 +13,14 @@
   </div>
   {% for e in skill_form.name.errors %}<p class="mt-1 text-xs text-rose-600">{{ e }}</p>{% endfor %}
 </form>
-<div class="grid gap-x-8 gap-y-4 xl:grid-cols-2">
+<div class="grid gap-x-8 gap-y-4 2xl:grid-cols-2">
   {% for category, declared in skill_groups %}
   <section>
     <p class="eyebrow">{{ category }}</p>
     <ul class="mt-1 divide-y divide-stone-100">
       {% for d in declared %}
       <li class="flex items-center gap-3 py-2">
-        <p class="min-w-0 flex-1 truncate text-sm font-medium text-ink" title="{% if d.skill.is_official %}From the skill graph{% else %}Your own skill{% endif %}">{{ d.skill.name }}</p>
+        <p class="min-w-[7rem] flex-1 truncate text-sm font-medium text-ink" title="{% if d.skill.is_official %}From the skill graph{% else %}Your own skill{% endif %}">{{ d.skill.name }}</p>
         {% url 'profile_skill_update' d.pk as level_url %}
         {% include "profiles/partials/level_meter.html" with d=d form_url=level_url %}
         <form hx-post="{% url 'profile_skill_update' d.pk %}" hx-target="#skill-list" hx-trigger="change" class="hidden sm:block">

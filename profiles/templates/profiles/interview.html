@@ -105,7 +105,7 @@
     {% if goal.briefing %}
     <section class="panel-pad">
       <h2 class="h2">Saved briefing</h2>
-      <p class="mt-2 whitespace-pre-line text-sm text-zinc-700">{{ goal.briefing|truncatechars:700 }}</p>
+      <div class="lesson lesson-compact mt-2 max-h-96 overflow-auto text-sm">{{ briefing_html }}</div>
     </section>
     {% endif %}
     {% if interview %}

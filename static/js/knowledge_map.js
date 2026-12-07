@@ -54,7 +54,8 @@
       d: `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2 - 2} ${y2}`, fill: "none",
       stroke: e.kind === "transfer" ? "#d97706" : "#0284c7", "stroke-width": 1.5,
       "stroke-dasharray": e.kind === "transfer" ? "4 3" : "", "marker-end": e.kind === "transfer" ? "" : "url(#arrow)",
-      opacity: 0.75, "data-from": e.from, "data-to": e.to, class: "kedge",
+      // Transfer lines appear for the selected skill only; with many skills they would hide the structure.
+      opacity: e.kind === "transfer" ? 0 : 0.75, "data-from": e.from, "data-to": e.to, "data-kind": e.kind, class: "kedge",
     });
   });
 
@@ -81,7 +82,7 @@
     }
     document.querySelectorAll(".kedge").forEach((p) => {
       const on = p.dataset.from == n.id || p.dataset.to == n.id;
-      p.setAttribute("opacity", on ? 1 : 0.2);
+      p.setAttribute("opacity", on ? 1 : p.dataset.kind === "transfer" ? 0 : 0.2);
       p.setAttribute("stroke-width", on ? 2.5 : 1.5);
     });
   };

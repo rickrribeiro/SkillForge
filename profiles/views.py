@@ -11,6 +11,7 @@ from ai.engine import ai_available
 from ai.errors import AIError
 from ai.locks import AlreadyRunning, running, single_flight, tell_busy
 from catalog.models import Skill
+from learning.rendering import render_markdown
 from planning import overview
 from profiles import goals as goal_service
 from profiles import interview as interview_service
@@ -201,6 +202,7 @@ def interview_page(request, goal):
             "manual_draft": interview_service.manual_briefing(current) if current else "",
             "granularities": LearningGoal.Granularity.choices,
             "in_flight": running(f"interview:{goal.pk}"),
+            "briefing_html": render_markdown(goal.briefing) if goal.briefing else "",
         },
     )
 
