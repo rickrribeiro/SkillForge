@@ -211,6 +211,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D15. Multiple independent learning goals sharing one developer profile
+
+- **When:** day 5
+- **Area:** data, interface
+- **Context:** the goal lived on the profile, so a learner could only ever have one roadmap. The product should be a permanent learning workspace: several journeys (e.g. Go now, Rust later) on top of the same skills and experience.
+- **Options considered:** keep one goal on the profile and let a new goal overwrite it; one goal per profile but keep old plans as history; a `LearningGoal` model that owns the interview, briefing, analysis, plan versions and, through them, lessons, attempts and adaptations, with the profile shared.
+- **Choice:** `LearningGoal` with name, status (planning, in progress, paused, completed, archived), goal fields, hours, preferences, granularity and briefing. Analyses, paths, proposals and interviews point to the goal. Goal pages carry the goal id in the URL (`/goals/<id>/...`) behind one ownership-checking decorator; objects reached by their own id are checked through `goal__profile__user`. Hand-written migrations turn each existing goal into the first learning goal and keep every analysis, plan, lesson and attempt. Profile changes only flag a goal's analysis as outdated; re-analysis stays manual. No evidence is shared between goals yet.
+- **Why:** isolation by construction is simpler to trust than filtering by a session "current goal", and an id in the URL stays correct across tabs. Cost: one more level in every query and URL, a goal selector in the navigation, and a migration that had to be tested against the old schema.
+- **Agent's role:** I identified the limitation and set the boundaries (no automatic evidence transfer, no regeneration on profile change). The agent inspected the models, chose URL-scoped goals over a session switch, wrote the data migrations with a test that runs them on old-schema data, and added isolation and ownership tests.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
