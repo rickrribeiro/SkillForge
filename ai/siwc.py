@@ -111,6 +111,15 @@ class Connection:
     plan_usage: bool
     expires_at: float
 
+    @property
+    def masked_email(self) -> str:
+        """Enough to recognise the account, not enough to read it off a screen or recording."""
+        local, _, domain = self.email.partition("@")
+        if not domain:
+            return ""
+        name, _, tld = domain.rpartition(".")
+        return f"{local[:1]}•••@{name[:1]}•••.{tld}" if name else f"{local[:1]}•••@•••"
+
 
 def current_connection() -> Connection | None:
     data = load_credentials()

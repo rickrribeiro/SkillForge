@@ -6,6 +6,8 @@ message shown to the learner. Error details never include credentials.
 
 from django.db import models
 
+from ai.redact import redact
+
 
 class FailureKind(models.TextChoices):
     NOT_CONNECTED = "not_connected", "AI is not connected"
@@ -50,7 +52,7 @@ USER_MESSAGES = {
 class AIError(Exception):
     def __init__(self, kind: FailureKind, detail: str = ""):
         self.kind = FailureKind(kind)
-        self.detail = detail[:500]
+        self.detail = redact(detail)[:500]
         super().__init__(f"{self.kind}: {self.detail}")
 
     @property

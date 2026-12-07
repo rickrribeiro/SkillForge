@@ -93,3 +93,47 @@ class CredentialStoreTests(TestCase):
             siwc.complete_authorization(pending, {"state": "s", "code": "c"})
         with self.assertRaisesMessage(siwc.SignInError, "not granted"):
             siwc.complete_authorization(pending, {"state": "s", "error": "access_denied"})
+
+
+class RedactionTests(TestCase):
+    def test_oauth_callback_and_tokens_are_redacted_in_log_lines(self):
+        import logging
+
+        from ai.redact import RedactFilter, redact
+
+        line = '"GET /ai/openai/callback/?code=ac.1.SECRETCODE&state=xyz123 HTTP/1.1" 302 0'
+        self.assertNotIn("SECRETCODE", redact(line))
+        self.assertNotIn("xyz123", redact(line))
+        self.assertIn("/ai/openai/callback/?code=[redacted]", redact(line))
+        self.assertNotIn("abc.def", redact("Authorization: Bearer abc.def"))
+        self.assertNotIn("r-123", redact('{"refresh_token": "r-123"}'))
+        jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.c2lnbmF0dXJl"
+        self.assertNotIn(jwt, redact(f"id token {jwt}"))
+        self.assertEqual(redact("GET /goals/4/path/ HTTP/1.1"), "GET /goals/4/path/ HTTP/1.1")
+
+        record = logging.LogRecord("django.server", logging.INFO, "", 0, '"%s" %s %s', (line.split('"')[1], "302", "0"), None)
+        RedactFilter().filter(record)
+        self.assertNotIn("SECRETCODE", record.getMessage())
+
+    def test_runserver_access_log_goes_through_the_filter(self):
+        import io
+        import logging
+
+        logger = logging.getLogger("django.server")
+        stream = io.StringIO()
+        handler = logger.handlers[0]
+        old, handler.stream = handler.stream, stream
+        try:
+            logger.info('"%s" %s %s', "GET /ai/openai/callback/?code=LEAKME&state=s HTTP/1.1", 302, 0, extra={"status_code": 302})
+        finally:
+            handler.stream = old
+        self.assertNotIn("LEAKME", stream.getvalue())
+        self.assertIn("[redacted]", stream.getvalue())
+
+    def test_failure_details_never_keep_a_token(self):
+        self.assertNotIn("tok", AIError(FailureKind.AUTH, "Bearer tok.en.value").detail.split("Bearer")[-1])
+
+    def test_connected_account_email_is_masked(self):
+        connection = siwc.Connection(email="someone@example.com", plan_usage=True, expires_at=0)
+        self.assertEqual(connection.masked_email, "s•••@e•••.com")
+        self.assertEqual(siwc.Connection(email="", plan_usage=True, expires_at=0).masked_email, "")

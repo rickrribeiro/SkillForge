@@ -111,10 +111,19 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    # Every handler redacts OAuth codes, tokens and similar query parameters (ai/redact.py).
+    "filters": {"redact": {"()": "ai.redact.RedactFilter"}},
+    "formatters": {"django.server": {"()": "django.utils.log.ServerFormatter", "format": "[{server_time}] {message}", "style": "{"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "filters": ["redact"]},
+        "django.server": {"class": "logging.StreamHandler", "formatter": "django.server", "filters": ["redact"]},
+    },
     "loggers": {
         # Never log request bodies or headers of the AI client: they carry tokens.
         "skillforge": {"handlers": ["console"], "level": "INFO"},
+        # runserver's access log prints the full request line, including the OAuth callback query.
+        "django.server": {"handlers": ["django.server"], "level": "INFO", "propagate": False},
+        "django": {"handlers": ["console"], "level": "INFO"},
         "httpx": {"level": "WARNING"},
         "openai": {"level": "WARNING"},
     },
