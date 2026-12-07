@@ -38,7 +38,13 @@ class LearnerProfile(models.Model):
     )
     preferences = models.TextField(blank=True, help_text="How you like to learn.")
     constraints = models.TextField(blank=True, help_text="Deadlines, tools you must use, limits.")
-    # Editable briefing produced by the optional interview (extension E1).
+    class Granularity(models.TextChoices):
+        FOCUSED = "focused", "Focused — only what the goal needs"
+        BALANCED = "balanced", "Balanced"
+        EXTENSIVE = "extensive", "Extensive — broader and deeper"
+
+    granularity = models.CharField(max_length=10, choices=Granularity, default=Granularity.BALANCED)
+    # Editable briefing produced by the optional interview (extension E1), confirmed by the learner.
     briefing = models.TextField(blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -73,3 +79,37 @@ class DeclaredSkill(models.Model):
 
     def __str__(self):
         return f"{self.skill} ({self.get_level_display()})"
+
+
+class Interview(models.Model):
+    """Optional adaptive interview before planning. Turns are kept as a small JSON list."""
+
+    MAX_QUESTIONS = 6
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "In progress"
+        FINISHED = "finished", "Briefing ready"
+        SAVED = "saved", "Briefing saved"
+
+    profile = models.ForeignKey(LearnerProfile, on_delete=models.CASCADE, related_name="interviews")
+    status = models.CharField(max_length=10, choices=Status, default=Status.ACTIVE)
+    # [{"role": "interviewer", "text", "why", "suggestions"} | {"role": "learner", "text", "skipped"}]
+    turns = models.JSONField(default=list)
+    briefing = models.TextField(blank=True)
+    suggested_granularity = models.CharField(max_length=10, blank=True)
+    open_assumptions = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def questions_asked(self) -> int:
+        return sum(1 for t in self.turns if t["role"] == "interviewer")
+
+    @property
+    def pending_question(self) -> dict | None:
+        if self.status == self.Status.ACTIVE and self.turns and self.turns[-1]["role"] == "interviewer":
+            return self.turns[-1]
+        return None

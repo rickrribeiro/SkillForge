@@ -151,6 +151,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D10. Optional adaptive interview: deterministic recommendation, one question per call, editable briefing
+
+- **When:** day 4
+- **Area:** agent setup, interface
+- **Context:** a profile form cannot capture scope ("learn Go" for what?), real autonomy in the target vs adjacent experience, or context. Mandatory diagnostics annoy learners who already know what they want.
+- **Options considered:** a fixed questionnaire; one call that generates all questions upfront; an adaptive interviewer that asks one question per call and decides when to stop.
+- **Choice:** the interviewer asks one question at a time with a "why it matters" line and quick answers, stops when more answers would not change the plan (hard cap of 6), and writes a Markdown briefing that separates starting point from adjacent experience and lists assumptions. Skipping, finishing early and writing the briefing by hand are always possible. A rule-based gate only *recommends* it (short goal, role/project goals, no targets, no experience). Only the briefing the learner saves reaches the gap analyst and planner.
+- **Why:** in the previous project, mandatory diagnostics were the friction point, and calibration results were only trustworthy when kept as declarations and hypotheses that the learner confirmed; that is why the briefing is editable and never counts as evidence. Upfront question lists cannot adapt to answers. Trade-off: one call per question (bounded by the cap).
+- **Agent's role:** the agent designed the flow, the contract and prompt (written new for this project), the failure path (answers kept, retry or manual briefing) and the tests.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

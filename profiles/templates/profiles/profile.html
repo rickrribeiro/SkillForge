@@ -7,6 +7,16 @@
   <p class="muted mt-1 max-w-2xl">What you already know and where you want to go. Levels here are <em>declared</em>: SkillForge keeps them apart from what you later <em>demonstrate</em> in exercises.</p>
 </header>
 
+{% if recommendation %}
+<section class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border {% if recommendation.recommended and not profile.briefing %}border-ember-500/30 bg-ember-50{% else %}border-stone-200 bg-white{% endif %} px-5 py-4">
+  <div class="text-sm">
+    <p class="font-medium text-ink">Planning interview {% if profile.briefing %}<span class="tag-known">briefing saved</span>{% elif recommendation.recommended %}<span class="tag-ai">recommended</span>{% else %}<span class="tag-neutral">optional</span>{% endif %}</p>
+    <p class="text-zinc-600">{% if profile.briefing %}Your briefing goes to the gap analysis and the planner. You can redo it anytime.{% elif recommendation.recommended %}A few questions would help: {{ recommendation.reasons|join:"; " }}.{% else %}Your profile is specific enough; a short interview can still sharpen the plan.{% endif %}</p>
+  </div>
+  <a href="{% url 'profile_interview' %}" class="btn-outline">{% if profile.briefing %}Review{% else %}Open interview{% endif %}</a>
+</section>
+{% endif %}
+
 <div class="grid gap-6 lg:grid-cols-5">
   <section class="panel-pad lg:col-span-2" id="skills">
     <div class="mb-4 flex items-baseline justify-between">

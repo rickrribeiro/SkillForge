@@ -131,9 +131,10 @@ def build_path_input(profile: LearnerProfile, analysis: GapAnalysis, base: Learn
         f"{profile.current_role or 'Developer'} · {profile.years_experience} years · {profile.weekly_hours} h/week",
         f"Goal: {profile.goal}",
         f"Preferences: {profile.preferences or 'none'} · Constraints: {profile.constraints or 'none'}",
+        f"Granularity: {profile.get_granularity_display()}",
     ]
     if profile.briefing:
-        lines += ["Briefing:", profile.briefing]
+        lines += ["Briefing (confirmed by the learner):", profile.briefing]
     lines += ["", "## Required skills (ref | name | status | importance | rationale | transfer | prerequisites)"]
     lines += _required_lines(analysis)
     if base:
