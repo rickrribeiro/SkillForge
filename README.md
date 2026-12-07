@@ -23,7 +23,8 @@ Each learning goal is an independent journey (its own interview, analysis, plan 
 | Extension | What it does |
 |---|---|
 | Planning interview | Optional, recommended by rules; one question at a time; produces an editable briefing per goal. |
-| Masterclasses | On-demand lesson per step with a fixed pedagogical arc, restricted Mermaid diagrams and collapsed answers. *Explain this differently* adds a short complementary explanation instead of rewriting the lesson. |
+| Masterclasses | On-demand lesson per step with a fixed pedagogical arc, restricted Mermaid diagrams and collapsed answers. It sees what you have really done on earlier steps and keeps the libraries earlier lessons chose. *Explain this differently* adds a short complementary explanation instead of rewriting the lesson. |
+| Lesson review center | Six specialist reviewers (technical, pedagogical, visual, examples; accessibility and content freshness optional) run only when you ask. Each returns localized proposals on one shared contract. Code checks anchors, safety and conflicts, and you choose what to apply: every applied set is a new lesson version, with undo. Exercises, answers and progress are never touched. |
 | Practice and assessment | Exercises with criteria; the server decides the attempt's condition (unaided, with hint, retry, after the solution); feedback per criterion. |
 | Adaptation | One evidence-linked suggestion per difficulty; plan changes go through the reviewed-diff path. |
 | Learning state and knowledge map | Evidence stages per skill with their basis; the goal's subgraph with prerequisites and transfer sources. |
@@ -85,4 +86,10 @@ learning/  lessons, exercises, tutor, flashcards (extensions)
 
 ## Data and privacy
 
-All demo data is synthetic. `var/` (database, secret key, OAuth credentials) is git-ignored.
+All demo data is synthetic. `var/` (database, secret key, OAuth credentials, validation exports) is git-ignored. The demo login `demo / skillforge-demo` exists only in your local database after `seed_demo`.
+
+SkillForge is meant to run locally over `http://127.0.0.1` (`DEBUG` defaults to on; `manage.py check --deploy` warns about HTTPS settings, as expected). Do not share the `runserver` console output: like any access log, it prints the one-time OAuth `code` in the sign-in callback URL.
+
+## Validation
+
+`uv run python manage.py validate_scenario` runs one synthetic learner against the real AI and exports every artifact; `--until-plan` stops after the interview, gap analysis and plan. `benchmark_reviews` runs each lesson reviewer once on fixed fixtures. Both write to `var/validation/` and are never run by tests.
