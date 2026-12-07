@@ -1,0 +1,9 @@
+<a href="{% url 'ai_settings' %}" class="flex items-center gap-2 text-xs text-zinc-400 hover:text-white">
+  {% if ai_status.outage_simulated %}
+    <span class="h-2 w-2 rounded-full bg-amber-400"></span> AI: simulated outage
+  {% elif ai_status.ready %}
+    <span class="h-2 w-2 rounded-full bg-emerald-400"></span> AI: {{ ai_status.label }}
+  {% else %}
+    <span class="h-2 w-2 rounded-full bg-zinc-500"></span> AI: not connected
+  {% endif %}
+</a>

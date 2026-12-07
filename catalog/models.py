@@ -3,6 +3,12 @@ from django.db import models
 from django.utils.text import slugify
 
 
+class SkillQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        """Official and shared skills, plus extended skills the user created."""
+        return self.filter(models.Q(owner__isnull=True) | models.Q(owner=user))
+
+
 class Skill(models.Model):
     """A node of the skill graph.
 
@@ -40,6 +46,8 @@ class Skill(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = SkillQuerySet.as_manager()
+
     class Meta:
         ordering = ["name"]
         constraints = [
@@ -66,5 +74,6 @@ class Skill(models.Model):
     @staticmethod
     def extended_key(name: str) -> str:
         return f"x-{slugify(name)[:70]}"
+
 
 

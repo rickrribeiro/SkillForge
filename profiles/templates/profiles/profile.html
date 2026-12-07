@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Skill profile{% endblock %}
+{% block content %}
+<header class="mb-8">
+  <p class="eyebrow">Step 1</p>
+  <h1 class="h1 mt-1">Skill profile</h1>
+  <p class="muted mt-1 max-w-2xl">What you already know and where you want to go. Levels here are <em>declared</em>: SkillForge keeps them apart from what you later <em>demonstrate</em> in exercises.</p>
+</header>
+
+<div class="grid gap-6 lg:grid-cols-5">
+  <section class="panel-pad lg:col-span-2" id="skills">
+    <div class="mb-4 flex items-baseline justify-between">
+      <h2 class="h2">Current skills</h2>
+      <span class="eyebrow">declared</span>
+    </div>
+    <datalist id="skill-names">{% for n in skill_names %}<option value="{{ n }}">{% endfor %}</datalist>
+    <div id="skill-list">{% include "profiles/partials/skill_list.html" %}</div>
+  </section>
+
+  <section class="panel-pad lg:col-span-3">
+    <form method="post" class="space-y-5">{% csrf_token %}
+      <h2 class="h2">Experience</h2>
+      <div class="grid gap-4 sm:grid-cols-3">
+        {% include "partials/field.html" with field=form.current_role class="sm:col-span-2" %}
+        {% include "partials/field.html" with field=form.years_experience %}
+      </div>
+      {% include "partials/field.html" with field=form.experience_summary %}
+
+      <h2 class="h2 border-t border-stone-100 pt-5">Goal</h2>
+      <div class="grid gap-4 sm:grid-cols-3">
+        {% include "partials/field.html" with field=form.goal_type class="sm:col-span-2" %}
+        {% include "partials/field.html" with field=form.weekly_hours %}
+      </div>
+      {% include "partials/field.html" with field=form.goal %}
+      {% include "partials/field.html" with field=form.target_skills %}
+
+      <h2 class="h2 border-t border-stone-100 pt-5">Preferences</h2>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% include "partials/field.html" with field=form.preferences %}
+        {% include "partials/field.html" with field=form.constraints %}
+      </div>
+      <div class="flex items-center justify-between border-t border-stone-100 pt-5">
+        <p class="muted">Changing your goal later proposes a plan update; finished steps are kept when they still apply.</p>
+        <button class="btn-primary">Save profile</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

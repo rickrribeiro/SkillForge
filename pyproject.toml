@@ -12,3 +12,8 @@ dependencies = [
     "pydantic>=2.14.4",
     "pygments>=2.21.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytailwindcss>=0.4.2",
+]

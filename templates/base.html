@@ -1,0 +1,56 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en" class="h-full bg-stone-50">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SkillForge{% endblock %} · SkillForge</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script src="{% static 'js/htmx.min.js' %}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="h-full font-sans text-zinc-800 antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+{% if user.is_authenticated %}
+<div class="min-h-full lg:flex">
+  <aside class="bg-ink lg:fixed lg:inset-y-0 lg:w-60 lg:flex lg:flex-col">
+    <div class="flex items-center justify-between px-5 py-4 lg:py-6">
+      <a href="{% url 'dashboard' %}" class="flex items-center gap-2 text-white">
+        <span class="grid h-7 w-7 place-items-center rounded-md bg-ember-600 font-mono text-sm font-bold">SF</span>
+        <span class="font-semibold tracking-tight">SkillForge</span>
+      </a>
+    </div>
+    {% with name=request.resolver_match.url_name %}
+    <nav class="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible">
+      <a class="nav-link {% if name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">Dashboard</a>
+      <a class="nav-link {% if 'profile' in name %}active{% endif %}" href="{% url 'profile' %}">Skill profile</a>
+      <a class="nav-link {% if 'gap' in name %}active{% endif %}" href="{% url 'gap_analysis' %}">Gap analysis</a>
+      <a class="nav-link {% if 'path' in name or 'step' in name or 'replan' in name %}active{% endif %}" href="{% url 'learning_path' %}">Learning path</a>
+      {% block extra_nav %}{% endblock %}
+      <a class="nav-link {% if 'settings' in name or 'openai' in name %}active{% endif %} lg:mt-auto" href="{% url 'ai_settings' %}">Settings</a>
+    </nav>
+    {% endwith %}
+    <div class="hidden border-t border-white/10 px-5 py-4 lg:block">
+      {% include "partials/ai_status.html" %}
+      <form method="post" action="{% url 'logout' %}" class="mt-3">{% csrf_token %}
+        <button class="text-xs text-zinc-500 hover:text-zinc-300">Sign out {{ user.username }}</button>
+      </form>
+    </div>
+  </aside>
+  <main class="flex-1 lg:pl-60">
+    <div class="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+      {% if messages %}
+      <div class="mb-6 space-y-2">
+        {% for message in messages %}
+        <div class="rounded-md border px-4 py-2.5 text-sm {% if message.tags == 'error' %}border-rose-200 bg-rose-50 text-rose-800{% elif message.tags == 'warning' %}border-amber-200 bg-amber-50 text-amber-900{% else %}border-emerald-200 bg-emerald-50 text-emerald-900{% endif %}">{{ message }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% else %}
+  {% block anonymous %}{% endblock %}
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

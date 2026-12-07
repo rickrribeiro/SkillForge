@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block anonymous %}
+<div class="grid min-h-full lg:grid-cols-2">
+  <div class="hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between">
+    <div class="flex items-center gap-2"><span class="grid h-8 w-8 place-items-center rounded-md bg-ember-600 font-mono text-sm font-bold">SF</span><span class="font-semibold">SkillForge</span></div>
+    <div class="max-w-md">
+      <p class="text-3xl font-semibold leading-tight tracking-tight">Turn the skills you already have into the shortest honest path to the ones you need.</p>
+      <p class="mt-4 text-zinc-400">Gap analysis on a real skill graph, a plan that respects what transfers and what does not, lessons and checks that adapt to the evidence you show.</p>
+    </div>
+    <p class="font-mono text-xs text-zinc-500">Local app · your data stays on this machine</p>
+  </div>
+  <div class="flex items-center justify-center p-8">
+    <form method="post" class="w-full max-w-sm space-y-4">{% csrf_token %}
+      <h1 class="h1">{% block form_title %}Sign in{% endblock %}</h1>
+      {% if form.non_field_errors %}<p class="text-sm text-rose-600">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+      {% for field in form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        <input class="input" type="{{ field.field.widget.input_type }}" name="{{ field.html_name }}" id="{{ field.id_for_label }}" value="{{ field.value|default_if_none:'' }}" {% if field.field.required %}required{% endif %}>
+        {% for e in field.errors %}<p class="error">{{ e }}</p>{% endfor %}
+      </div>
+      {% endfor %}
+      <button class="btn-primary w-full justify-center">{% block submit %}Sign in{% endblock %}</button>
+      {% block alt %}<p class="muted">No account yet? <a class="font-medium text-ink underline" href="{% url 'signup' %}">Create one</a> · Demo: <span class="font-mono">demo / skillforge-demo</span> (after <span class="font-mono">seed_demo</span>)</p>{% endblock %}
+    </form>
+  </div>
+</div>
+{% endblock %}
