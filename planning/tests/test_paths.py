@@ -169,3 +169,14 @@ class PathFlowTests(TestCase):
         step_obj = self.apply_latest().steps.first()
         self.client.force_login(go_learner("bo").user)
         self.assertEqual(self.client.post(reverse("step_status", args=[step_obj.pk]), {"status": "done"}).status_code, 404)
+
+
+class DashboardTests(TestCase):
+    def test_next_action_follows_the_journey(self):
+        profile = go_learner()
+        self.client.force_login(profile.user)
+        self.assertContains(self.client.get(reverse("dashboard")), "Run your gap analysis")
+        self.client.post(reverse("gap_run"), {"mode": "graph"})
+        self.assertContains(self.client.get(reverse("dashboard")), "Build your learning path")
+        self.client.post(reverse("path_propose"), {"mode": "graph"})
+        self.assertContains(self.client.get(reverse("dashboard")), "Review the plan proposal")

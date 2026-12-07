@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from ai.engine import ai_available
@@ -19,7 +20,46 @@ from profiles.services import get_or_create_profile, resolve_skill
 @login_required
 def dashboard(request):
     profile = get_or_create_profile(request.user)
-    return render(request, "planning/dashboard.html", {"profile": profile})
+    analysis = gaps.current_analysis(profile)
+    path = paths.active_path(profile)
+    open_proposal = profile.proposals.filter(applied_at__isnull=True, discarded_at__isnull=True).first()
+    context = {"profile": profile, "analysis": analysis, "path": path, "open_proposal": open_proposal}
+    if analysis:
+        context["focus_gaps"] = analysis.required.select_related("skill").exclude(
+            status=RequiredSkill.Status.KNOWN
+        ).filter(importance=RequiredSkill.Importance.CORE)[:6]
+    if path:
+        steps = list(path.steps.all())
+        context |= {
+            "estimate": paths.estimate(steps, profile.weekly_hours),
+            "next_step": paths.next_step(path),
+            "difficulties": StepNote.objects.filter(
+                step__path=path, kind=StepNote.Kind.DIFFICULTY
+            ).select_related("step")[:5],
+        }
+    context["action"] = _next_action(profile, analysis, path, open_proposal, context.get("next_step"))
+    return render(request, "planning/dashboard.html", context)
+
+
+def _next_action(profile, analysis, path, proposal, step) -> dict:
+    """The single most useful thing to do now."""
+    if not profile.has_goal or not profile.skills.exists():
+        return {"label": "Describe your skills and goal", "url": reverse("profile"),
+                "why": "Everything else is personalized from your profile."}
+    if not analysis:
+        return {"label": "Run your gap analysis", "url": reverse("gap_analysis"),
+                "why": "Find out what your goal needs that you do not have yet."}
+    if proposal:
+        return {"label": "Review the plan proposal", "url": reverse("path_proposal", args=[proposal.pk]),
+                "why": "A new plan is waiting. Nothing changes until you apply it."}
+    if not path:
+        return {"label": "Build your learning path", "url": reverse("learning_path"),
+                "why": "Turn the gaps into an ordered plan with estimates."}
+    if step:
+        return {"label": step.title, "url": reverse("learning_path") + f"#step-{step.key}",
+                "why": step.objective, "step": step}
+    return {"label": "Review your learning state", "url": reverse("learning_path"),
+            "why": "All steps are done. Completion is not mastery: keep practising."}
 
 
 # --- gap analysis -------------------------------------------------------------

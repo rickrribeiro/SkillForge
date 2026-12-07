@@ -1,75 +1,72 @@
-# Go beyond your stack  
+# SkillForge
 
-**Build learning paths in an unfamiliar stack**
+**An AI-powered learning platform that turns your existing skills and career goals into an adaptive learning journey.**
 
-This repo contains the info to get you started with this challenge and submit your solution.
+Built for the Proxify hackathon *Go beyond your stack* — **stack: Python** (Django). The original challenge brief is in [docs/CHALLENGE.md](docs/CHALLENGE.md); decisions are in [.worklog/README.md](.worklog/README.md).
 
-Questions go to the [#hackathon-2026](https://proxify.slack.com/archives/C0CM2646JDD) channel in the network Slack.
+SkillForge does not just list topics. It maps your goal onto the official skill graph, separates what you already know from what only *looks* related, builds a plan whose steps have objectives, practice and verifiable criteria, tracks progress, and adapts the plan without losing valid progress — with explicit, labelled behaviour when the AI fails.
 
-## Your distance and stacks
+## The five core capabilities
 
-Your distance (close, medium, or far) and available stacks are on your dashboard in the Proxify Hackathons app. Pick one stack for your solution and start building with it.
+| Capability | Where | What it does |
+|---|---|---|
+| Skill profile | *Skill profile* | Declared skills (from `skills.json` or your own), levels, years, experience, goal type (stack, role, project, specialization), weekly hours, preferences. Declared ≠ demonstrated. |
+| Gap analysis | *Gap analysis* | The Gap Analyst maps the goal onto official skills (original ids), adds finer goal-specific knowledge as *extended* skills, and classifies each as **covered**, **transferable** (what carries over and what does not) or **gap**, with contextual prerequisites. You reclassify, add, remove and confirm. |
+| Learning path | *Learning path* | The Learning Planner proposes modules and steps (objective, rationale, prerequisites, effort, outcome, practice, completion criteria). Code validates it and computes effort and a duration range from your weekly hours. |
+| Progress check | *Learning path*, *Dashboard* | Start / done / reset, next step (respecting prerequisites), difficulties, plan updates shown as a diff (kept / changed / added / removed) and applied only on confirmation; equivalent steps keep their progress, changed ones need a re-check. |
+| Agent feature | everywhere | AI agents do the analysis and planning; deterministic code validates, persists atomically and does all arithmetic. Failures are named, never stored, and a labelled skill-graph fallback is offered. |
 
-## In this repo
+## Run it locally
 
-- **`README.md`**: the one you and your agents are reading now.
-- **`skills.json`:** the skill graph, a simplified version of Proxify's skill taxonomy.
-- **`.worklog/README.md`:** the work log template.
-- **`STACK_TIERS.md`:** the stack tiers table, showing the stacks in each distance for every home stack.
+Requirements: Python 3.13 and [uv](https://docs.astral.sh/uv/).
 
-Clone this repo, then copy these files into your own new repository and build there. You can't push to this one. Your first commit in your own repository comes after kick-off.
+```bash
+uv sync
+uv run python manage.py migrate        # also imports skills.json (100 official skills)
+uv run python manage.py seed_demo      # optional: synthetic demo learner demo / skillforge-demo
+uv run python manage.py runserver 127.0.0.1:8000
+```
 
-## What you need
+Open **http://127.0.0.1:8000** (use `127.0.0.1`, not `localhost`: the ChatGPT sign-in only redirects to a loopback IP).
 
-You need git and a coding agent signed in with your own account.
+### Connect the AI (your own ChatGPT plan)
 
-**Never keep a secret.** No keys, tokens or `.env` values in your repo, your logs or the data your service stores.
+1. Sign in to SkillForge, open **Settings**.
+2. Click **Sign in with ChatGPT** and approve. SkillForge registers itself as a local app on first sign-in (OpenAI's open-source / locally hosted flow), no API key needed.
+3. Pick a model from the list (read from your account) and save.
 
-## The five core capabilities of your solution
+Tokens are stored only in `var/openai_credentials.json` (mode 0600, git-ignored) — never in the database, logs or the repo. **Disconnect** revokes them.
 
-All five core capabilities must be shown working on screen in your demo.
+Without a connection everything still runs: every AI action offers a deterministic, clearly labelled *fallback* built from the skill graph.
 
-| Capability | It must |
-|---|---|
-| Skill profile | Store skills, levels, experience and goal (a role, a project or a new stack) of users. |
-| Gap analysis | List the skills missing for the goal, starting from the skill graph. Additional skills can be added or removed. |
-| Learning path | Show the path to achieve the missing skills. |
-| Progress check | Tell when a step is done, what comes next, and what happens if the path changes. |
-| Agent feature | Show how the use of LLM/agent changes the experience. |
+### Try failure handling
 
-Judges score every entry the same way. Your video must show the five core capabilities working. Then we score how idiomatic your code is in the stack you built in, and how well your agent feature works, including when an LLM call fails.
+In **Settings**, turn on **Simulate AI outage**. Every AI call then fails immediately (no model is called, credentials untouched). Run the gap analysis or a plan update: the current data stays as it was, the error is named, and the fallback is offered. Every AI task, attempt count and failure kind is listed under *Recent AI runs*.
 
-## Extensions
+### Tests
 
-Done with the five core capabilities? Go further with features of your own, and show each one in your video. Extensions don't add points, but if two shortlisted entries are tied, the one with more extensions wins.
+```bash
+uv run python manage.py test
+```
 
-## Interface and running it
+Tests use a scripted fake engine; they never call a model or the network.
 
-- Any interface works: API, command line or UI.
-- Your README explains how to run it locally.
+## Architecture
 
-## Submission checklist
+```
+config/    settings, URLs
+catalog/   Skill graph: official skills (original ids) + extended skills (x- keys)
+profiles/  LearnerProfile, DeclaredSkill, demo seed
+planning/  GapAnalysis, LearningPath versions, Steps, proposals/diffs, estimates, validation
+ai/        run_task(), Sign in with ChatGPT client, fake engine, prompts/, AIRun log
+learning/  lessons, exercises, tutor, flashcards (extensions)
+```
 
-| Item | What we need |
-|---|---|
-| Repository | A link to your code in your own public repository. |
-| README | Names the stack you built in and explains how to run the service locally. |
-| Stack | The stack you built in, entered in the submission form. |
-| Demo video | Up to 3 minutes, screen recording only. All five core capabilities running on screen. Host it anywhere (YouTube, Vimeo, Loom) and send the link. |
-| Decision log | Your main decisions and why you made them. Use the template, keep it under 200 lines, and be kind to the humans that will read it. |
-| Agent files | Your agent configuration as it lives in your repo (for example AGENTS.md, hooks, plugins, a `.claude` folder), plus any session logs your tool keeps. There's no set format. Remove paths, emails and account IDs from your logs before you submit. |
-| Git history | Keep it as it is: don't squash, rebase or force-push. |
+- **AI proposes, code decides.** Each agent call is `ai.engine.run_task(task, input, schema, validate)`: a versioned prompt (`ai/prompts/<task>.md`), a Pydantic contract, a timeout, retries only for recoverable failures (max 2 calls), one corrective retry when semantic validation fails, and an `AIRun` record.
+- **Validation** rejects unknown skill refs, "known" for undeclared skills, unknown transfer sources, duplicates, prerequisite cycles and forward references, invalid effort and uncovered core gaps.
+- **Persistence** happens in `transaction.atomic()` only after validation. Plans are immutable versions; a replan is a stored proposal with a diff.
+- Stack: Django 6, SQLite, server-rendered templates + HTMX, Tailwind CSS (compiled file committed; rebuild with `uv run tailwindcss -i assets/app.css -o static/css/app.css --minify`), Pydantic, the official `openai` SDK.
 
-If your tool keeps no session logs, you can still submit your solution. The downside is that your agentic engineering practice will not be reviewed.
+## Data and privacy
 
-## Where to submit
-
-Submit using the challenge page in the Proxify Hackathons app, **before Wed 9 Dec, 09:00 CET**. Results come on Mon 14 Dec, 12:00 CET.
-
-## Rules reminder
-
-- Solo.
-- No client code or client data in your repo, your video or your examples.
-- Your first commit comes after kick-off. Public templates, generators, libraries, plugins, and skills are fine; your own earlier code isn't, unless it's a public plugin or skill you wrote that other people already use.
-- Build in one of the stacks that was assigned based on your distance tier. Solutions built in a different stack are discarded.
-- Deadline: Wed 9 Dec, 09:00 CET.
+All demo data is synthetic. `var/` (database, secret key, OAuth credentials) is git-ignored.

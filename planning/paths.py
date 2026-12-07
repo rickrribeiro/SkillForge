@@ -154,15 +154,15 @@ def build_path_input(profile: LearnerProfile, analysis: GapAnalysis, base: Learn
 # --- validation ------------------------------------------------------------------
 
 
-def validate_path_proposal(proposal: PathProposalSchema, analysis: GapAnalysis) -> None:
+def validate_path_proposal(proposal: PathProposalSchema, analysis: GapAnalysis, min_steps: int = 3) -> None:
     required = {r.skill.key: r for r in analysis.required.select_related("skill")}
     problems: list[str] = []
     steps = [s for m in proposal.modules for s in m.steps]
     keys = [s.key for s in steps]
     position = {k: i for i, k in enumerate(keys)}
 
-    if len(steps) < 3:
-        problems.append("A plan needs at least 3 steps.")
+    if len(steps) < min_steps:
+        problems.append(f"A plan needs at least {min_steps} steps.")
     for m in proposal.modules:
         if not m.steps:
             problems.append(f"Module '{m.title}' has no steps.")
@@ -345,7 +345,7 @@ def propose_with_graph(profile: LearnerProfile, reason: str = "") -> PathProposa
         ),
         modules=[{"title": "Skills to learn", "objective": "Cover each gap from the analysis.", "steps": steps}],
     )
-    validate_path_proposal(proposal, analysis)
+    validate_path_proposal(proposal, analysis, min_steps=1)
     return _store_proposal(profile, analysis, base, proposal, Source.FALLBACK, reason)
 
 
