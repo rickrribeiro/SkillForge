@@ -7,6 +7,11 @@
   <p class="muted mt-1">Three questions. The goal gets its own interview, gap analysis, plan and progress; it starts from your developer profile and never changes it or your other goals.</p>
 </header>
 
+<a href="{% url 'career_job_new' %}" class="mb-6 flex max-w-3xl items-center justify-between gap-4 rounded-lg border border-stone-200 bg-white px-5 py-3 text-sm hover:border-stone-300">
+  <span><span class="font-medium text-ink">Prepare for a job opportunity</span><span class="block text-xs text-stone-500">Paste a job description: its requirements become the goal, after you review them.</span></span>
+  <span class="text-stone-400">→</span>
+</a>
+
 {% if not has_skills %}
 <div class="mb-6 max-w-3xl rounded-lg border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900">
   Your developer profile has no skills yet. You can create the goal now, but the gap analysis needs them: <a href="{% url 'profile' %}" class="underline">add your current skills</a>.

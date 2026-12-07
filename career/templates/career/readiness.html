@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Career readiness · {{ goal.name }}{% endblock %}
+{% block content %}
+{% include "career/_tabs.html" %}
+<div class="mb-6 max-w-4xl">
+  <h1 class="h1">What your evidence shows for this goal</h1>
+  <p class="muted mt-1">{% if r.job %}Against the confirmed requirements of “{{ r.job.role_title|default:r.job.label }}”.{% else %}Against the skills this goal requires.{% endif %} Exercises are the only practical evidence; interviews show reasoning; declarations are self-reported. This is observed preparation, not a statement that you are ready to be hired.</p>
+</div>
+
+{% if not r.rows %}
+<div class="panel-pad py-10 text-center">
+  <p class="h2">Nothing to show yet</p>
+  <p class="muted mx-auto mt-1 max-w-lg">Readiness needs requirements: run the gap analysis for this goal, or link a job opportunity.</p>
+  <div class="mt-5 flex flex-wrap justify-center gap-3">
+    <a href="{% url 'gap_analysis' goal.pk %}" class="btn-primary">Go to gap analysis</a>
+    <a href="{% url 'career_job_new' %}" class="btn-outline">Prepare for a job opportunity</a>
+  </div>
+</div>
+{% else %}
+
+{% if r.recommendation %}
+<section class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-ink px-6 py-5 text-white">
+  <div class="max-w-3xl">
+    <p class="font-mono text-[11px] uppercase tracking-wide text-ember-400">Recommended next</p>
+    <p class="mt-1 text-lg font-semibold">{{ r.recommendation.step.title }}</p>
+    <p class="mt-0.5 text-sm text-zinc-300">Why: {{ r.recommendation.why }}</p>
+  </div>
+  <a href="{% if r.recommendation.where == 'practice' %}{% url 'practice' r.recommendation.step.pk %}{% else %}{% url 'study' r.recommendation.step.pk %}{% endif %}" class="btn-accent">Go →</a>
+</section>
+{% endif %}
+
+<section class="panel-pad mb-6">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <p class="eyebrow">{% if r.job %}Required job skills{% else %}Core skills{% endif %} with exercise evidence: <span class="text-ink">{{ r.required_with_evidence }} / {{ r.required_total }}</span></p>
+    <a href="{% url 'career_interview_new' goal.pk %}" class="btn-outline btn-sm">Practise an interview</a>
+  </div>
+  <dl class="mt-4 grid grid-cols-2 gap-4 md:grid-cols-5">
+    {% for key, label in r.categories %}
+    <div><dt class="text-xs text-stone-500">{{ label }}</dt><dd class="text-2xl font-semibold {% if key == 'demonstrated' %}text-emerald-700{% elif key == 'develop' %}text-rose-700{% else %}text-ink{% endif %}">{% for k, v in r.counts.items %}{% if k == key %}{{ v }}{% endif %}{% endfor %}</dd></div>
+    {% endfor %}
+  </dl>
+</section>
+
+<section class="panel overflow-x-auto">
+  <table class="w-full min-w-[860px] text-sm">
+    <thead class="border-b border-stone-200 text-left text-xs text-stone-500">
+      <tr><th class="px-4 py-3 font-medium">Requirement</th><th class="px-3 py-3 font-medium">Status</th><th class="px-3 py-3 font-medium">Exercises</th><th class="px-3 py-3 font-medium">Interview</th><th class="px-3 py-3 font-medium">Missing evidence</th><th class="px-4 py-3 font-medium">Next</th></tr>
+    </thead>
+    <tbody class="divide-y divide-stone-100 align-top">
+      {% for row in r.rows %}
+      <tr>
+        <td class="px-4 py-3"><p class="font-medium text-ink">{{ row.name }}</p>
+          <p class="mt-0.5 text-xs text-stone-500">{% if row.skill and row.skill.name != row.name %}{{ row.skill.name }} · {% endif %}{% if row.required %}required{% else %}desirable{% endif %}{% if row.declared %} · {{ row.declared }}{% endif %}</p></td>
+        <td class="px-3 py-3"><span class="{% if row.category == 'demonstrated' %}tag-known{% elif row.category == 'develop' %}tag-gap{% elif row.category == 'discussed' %}tag-prereq{% elif row.category == 'declared' %}tag-transfer{% else %}tag-neutral{% endif %}">{{ row.category_label|lower }}</span></td>
+        <td class="max-w-[220px] px-3 py-3 text-xs text-zinc-600">{{ row.exercise|default:"—" }}{% for d in row.difficulties|slice:":2" %}<p class="mt-1 text-rose-800">Difficulty: {{ d }}</p>{% endfor %}</td>
+        <td class="max-w-[200px] px-3 py-3 text-xs text-zinc-600">{% if row.interview %}<a class="underline" href="{% url 'career_interview' row.interview.session.pk %}#results">{{ row.interview.level }}</a> ({{ row.interview.coverage|cut:"_"|lower }}, {{ row.interview.session.created_at|date:"M j" }}){% if row.interview.gaps %}<p class="mt-1">{{ row.interview.gaps|truncatechars:120 }}</p>{% endif %}{% else %}—{% endif %}</td>
+        <td class="max-w-[200px] px-3 py-3 text-xs text-zinc-600">{{ row.missing }}</td>
+        <td class="px-4 py-3 text-xs">{% if row.action %}<a class="underline decoration-stone-300 hover:decoration-ink" href="{{ row.action.1 }}">{{ row.action.0 }}</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if r.other %}
+<section class="panel-pad mt-6">
+  <p class="eyebrow">Behavioural and experience requirements</p>
+  <p class="mt-1 text-xs text-stone-500">SkillForge does not assess these. They stay visible so you can prepare examples for them.</p>
+  <ul class="mt-3 space-y-2 text-sm">{% for req in r.other %}<li><span class="font-medium text-ink">{{ req.text }}</span>{% if req.match %} <span class="tag-neutral">{{ req.get_match_display|lower }}</span>{% endif %}{% if req.to_confirm %}<span class="block text-xs text-sky-800">To confirm: {{ req.to_confirm }}</span>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}
+
+{% if not goal.job and jobs %}
+<section class="panel-pad mt-6 text-sm">
+  <p class="eyebrow">Job opportunities not linked to a goal</p>
+  <ul class="mt-2 space-y-1">{% for j in jobs %}<li><a class="underline" href="{% url 'career_job' j.pk %}">{{ j.role_title|default:j.label }}</a> <span class="text-xs text-stone-500">{{ j.get_status_display|lower }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

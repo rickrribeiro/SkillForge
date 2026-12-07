@@ -111,6 +111,7 @@ def my_learning(request):
             "active": active,
             "archived": [g for g in goals if g.is_archived],
             "current_id": profile.active_goal_id,
+            "jobs": profile.jobs.select_related("goal"),
         },
     )
 

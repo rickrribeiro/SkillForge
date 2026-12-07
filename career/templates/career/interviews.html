@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Interviews · {{ goal.name }}{% endblock %}
+{% block content %}
+{% include "career/_tabs.html" %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div class="max-w-3xl">
+    <h1 class="h1">Technical interviews</h1>
+    <p class="muted mt-1">Adaptive interviews on this goal's competencies: each follow-up tests the limits of your last answer. A separate assessor grades the transcript afterwards, quoting your answers. Interviews show reasoning, not implementation, so they never count as exercise evidence.</p>
+  </div>
+  <a href="{% url 'career_interview_new' goal.pk %}" class="btn-primary">New interview</a>
+</div>
+{% for s in sessions %}
+<a href="{% url 'career_interview' s.pk %}" class="panel-pad mb-3 flex flex-wrap items-center justify-between gap-3 hover:border-stone-300">
+  <div>
+    <p class="font-medium text-ink">{{ s.get_interview_type_display }} · {{ s.get_objective_display|lower }}</p>
+    <p class="mt-0.5 text-xs text-stone-500">{{ s.created_at|date:"M j, H:i" }} · {% for k in s.skills.all %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+  </div>
+  <span class="{% if s.status == 'assessed' %}tag-known{% elif s.status == 'active' %}tag-prereq{% else %}tag-neutral{% endif %}">{{ s.get_status_display|lower }}</span>
+</a>
+{% empty %}
+<div class="panel-pad py-10 text-center text-sm text-zinc-600">No interviews yet. Start with three competencies and 15–20 minutes.</div>
+{% endfor %}
+{% endblock %}

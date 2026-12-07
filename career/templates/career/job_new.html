@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Prepare for a job opportunity{% endblock %}
+{% block content %}
+<header class="mb-8 max-w-3xl">
+  <p class="eyebrow">My Learning · job opportunity</p>
+  <h1 class="h1 mt-1">Prepare for a job opportunity</h1>
+  <p class="muted mt-1">Paste a job description. SkillForge extracts what it asks for, each item with the sentence it comes from, and you review the list before anything is compared or planned. The text you paste is kept exactly as it is.</p>
+</header>
+<form method="post" class="max-w-3xl space-y-5 panel-pad" data-loading="Reading the description…">{% csrf_token %}
+  <label class="block text-sm font-medium text-ink" for="label">Your name for it <span class="font-normal text-stone-500">(optional)</span></label>
+  <input id="label" name="label" value="{{ label }}" maxlength="120" class="input" placeholder="e.g. Go backend role at a payments company">
+  <label class="block text-sm font-medium text-ink" for="description">Job description</label>
+  <textarea id="description" name="description" rows="16" required class="input text-sm leading-relaxed" placeholder="Paste the full text: responsibilities, requirements, nice-to-haves.">{{ description }}</textarea>
+  <p class="text-xs text-stone-500">Text only: SkillForge does not fetch job pages. Do not paste personal data or confidential postings.</p>
+  <div class="flex items-center justify-between gap-3">
+    <a href="{% url 'goal_create' %}" class="text-sm text-stone-500 hover:text-ink">← Create a goal without a job</a>
+    <button class="btn-primary" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>Extract requirements</button>
+  </div>
+  <p data-loading-hint hidden class="text-right text-xs text-stone-500">Usually 30–90 seconds.</p>
+</form>
+{% endblock %}

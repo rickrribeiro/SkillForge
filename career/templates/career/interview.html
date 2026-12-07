@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Interview · {{ goal.name }}{% endblock %}
+{% block content %}
+{% include "partials/in_flight.html" %}
+{% include "career/_tabs.html" %}
+<div class="mx-auto max-w-3xl">
+  <header class="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+    <div>
+      <h1 class="h1">{{ session.get_interview_type_display }}</h1>
+      <p class="mt-1 text-sm text-stone-500">{{ session.get_objective_display }}{% if session.target_seniority %} ({{ session.target_seniority }}){% endif %} · {% for k in session.skills.all %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    </div>
+    <p class="text-xs text-stone-500">{{ answered|length }} of up to {{ session.max_questions }} questions · {{ session.get_status_display|lower }}</p>
+  </header>
+
+  {% if answered %}
+  <details class="mb-6 rounded-lg border border-stone-200 bg-white" {% if session.status != "active" %}open{% endif %}>
+    <summary class="cursor-pointer px-4 py-2.5 text-sm text-zinc-700">Transcript ({{ answered|length }})</summary>
+    <ol class="divide-y divide-stone-100 border-t border-stone-100">
+      {% for t in answered %}
+      <li class="px-4 py-3 text-sm" id="turn-{{ t.order }}">
+        <p class="text-xs text-stone-500">Turn {{ t.order }} · {{ t.get_kind_display|lower }} · {{ t.competency }}</p>
+        <p class="mt-1 font-medium text-ink">{{ t.question|linebreaksbr }}</p>
+        <p class="mt-2 whitespace-pre-line text-zinc-700">{% if t.skipped %}<span class="italic text-stone-500">Skipped</span>{% else %}{{ t.answer }}{% endif %}</p>
+        {% if session.status != "active" and t.probe %}<p class="mt-2 text-xs text-violet-800"><span class="font-medium">Why it was asked:</span> {{ t.probe }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+
+  {% if session.status == "active" %}
+    {% if current %}
+    <form method="post" action="{% url 'career_interview_action' session.pk %}" data-loading="Thinking about your answer…" class="panel-pad space-y-4">{% csrf_token %}
+      <p class="eyebrow">{% if current.kind == "follow_up" %}Follow-up{% else %}Question {{ current.order }}{% endif %} · {{ current.competency }}</p>
+      <div class="lesson !text-[16px]">{{ current.question|linebreaks }}</div>
+      <textarea name="answer" rows="10" class="input font-mono text-[13px]" placeholder="Explain your reasoning. Code is read, not executed." aria-label="Your answer" autofocus></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button name="action" value="end" class="btn-ghost" formnovalidate onclick="return confirm('End the interview now and assess what you answered?')">End and assess</button>
+        <div class="flex gap-2"><button name="action" value="skip" class="btn-outline" formnovalidate>Skip</button><button name="action" value="answer" class="btn-primary">Submit answer</button></div>
+      </div>
+      <p data-loading-hint hidden class="text-right text-xs text-stone-500">The next question usually takes 5–20 seconds.</p>
+    </form>
+    {% else %}
+    <form method="post" action="{% url 'career_interview_action' session.pk %}" class="panel-pad flex flex-wrap items-center justify-between gap-3">{% csrf_token %}
+      <p class="text-sm text-zinc-700">The next question is not ready. Your answers are saved.</p>
+      <div class="flex gap-2"><button name="action" value="end" class="btn-ghost">End and assess</button><button name="action" value="retry" class="btn-primary" {% if not ai_ready %}disabled{% endif %}>Ask the next question</button></div>
+    </form>
+    {% endif %}
+  {% elif session.status == "ended" %}
+    <form method="post" action="{% url 'career_interview_action' session.pk %}" data-loading="Assessing…" class="panel-pad flex flex-wrap items-center justify-between gap-3">{% csrf_token %}
+      <p class="text-sm text-zinc-700">The interview has ended{% if session.ended_early %} early{% endif %}. The assessment has not been made yet.</p>
+      <button name="action" value="assess" class="btn-primary" {% if not ai_ready %}disabled{% endif %}>Assess the interview</button>
+    </form>
+  {% endif %}
+
+  {% if assessment %}
+  <section id="results" class="mt-8 space-y-6">
+    <div class="panel-pad">
+      <p class="eyebrow">Assessment</p>
+      <p class="mt-2 text-zinc-800">{{ assessment.summary }}</p>
+      <p class="mt-3 rounded-md bg-stone-50 px-3 py-2 text-xs text-stone-600"><span class="font-medium">What this cannot show:</span> {{ assessment.limitations }}</p>
+    </div>
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      {% for c in assessment.competencies %}
+      <div class="panel-pad">
+        <div class="flex items-start justify-between gap-2">
+          <p class="font-medium text-ink">{{ c.competency }}</p>
+          <span class="{% if c.level == 'solid' %}tag-known{% elif c.level == 'developing' %}tag-transfer{% elif c.level == 'insufficient' %}tag-gap{% else %}tag-neutral{% endif %} shrink-0">{% if c.level == "not_rated" %}not assessed{% else %}{{ c.level }}{% endif %}</span>
+        </div>
+        <p class="mt-0.5 text-xs text-stone-500">{{ c.coverage|cut:"_" }}</p>
+        {% if c.strengths %}<p class="mt-2 text-sm text-zinc-700"><span class="font-medium">Showed:</span> {{ c.strengths }}</p>{% endif %}
+        {% if c.gaps %}<p class="mt-1 text-sm text-zinc-700"><span class="font-medium">Gaps:</span> {{ c.gaps }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="text-xs text-stone-500">Levels: <span class="font-medium">solid</span> accurate, explains the mechanism and holds under the follow-up · <span class="font-medium">developing</span> mostly accurate, mechanism or limit case shaky · <span class="font-medium">insufficient</span> inaccurate, or the follow-up showed it does not hold. About these answers only — not a seniority grade.</p>
+
+    <div class="panel">
+      <p class="eyebrow border-b border-stone-100 px-4 py-2">Findings, with your words</p>
+      <ul class="divide-y divide-stone-100">
+        {% for f in assessment.findings %}
+        <li class="px-4 py-3 text-sm">
+          <p class="flex flex-wrap items-center gap-1.5 text-xs"><span class="{% if f.kind == 'strength' %}tag-known{% elif f.kind == 'gap' %}tag-gap{% else %}tag-ai{% endif %}">{% if f.kind == "hypothesis" %}hypothesis — not shown{% else %}{{ f.kind }}{% endif %}</span><span class="tag-neutral">{{ f.dimension|cut:"_" }}</span><span class="text-stone-500">{{ f.competency }}</span></p>
+          <p class="mt-1 text-zinc-800">{{ f.observation }}</p>
+          <blockquote class="mt-1 border-l-2 border-stone-300 pl-3 text-xs text-zinc-600">“{{ f.evidence }}” — <a class="underline" href="#turn-{{ f.turn }}">turn {{ f.turn }}</a>{% if not f.evidence_found %} <span class="text-rose-700">(quote not found)</span>{% endif %}</blockquote>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    {% if assessment.recommendations %}
+    <div class="panel-pad">
+      <p class="eyebrow">Next actions</p>
+      <p class="mt-1 text-xs text-stone-500">Suggestions linked to a plan step wait for your decision there; nothing in your plan changes on its own, and the interview never marks a skill as mastered.</p>
+      <ul class="mt-3 space-y-3 text-sm">
+        {% for rec in assessment.recommendations %}
+        <li class="rounded-md border border-stone-200 px-3 py-2">
+          <p class="font-medium text-ink">{{ rec.competency }} <span class="tag-neutral">{{ rec.kind|cut:"_" }}</span></p>
+          <p class="mt-0.5 text-zinc-700">{{ rec.reason }}</p>
+          {% for id, a in adaptations.items %}{% if id == rec.adaptation_id %}
+          <form method="post" action="{% url 'adaptation_decide' a.pk %}" class="mt-2 flex flex-wrap items-center gap-2" data-loading="Applying…">{% csrf_token %}
+            <span class="text-xs text-stone-500">On “{{ a.step.title }}” · {{ a.get_status_display|lower }}</span>
+            {% if a.status == "proposed" %}<button name="decision" value="dismiss" class="btn-ghost btn-sm">Dismiss</button><button name="decision" value="accept" class="btn-primary btn-sm">{% if a.kind == "remedial_step" %}Review plan change{% elif a.kind == "alternative_explanation" %}Get a new explanation{% elif a.kind == "extra_exercise" %}Add a targeted exercise{% elif a.kind == "reassess" %}Plan a new interview{% elif a.kind == "prerequisite" %}Revisit prerequisite{% else %}Review the lesson{% endif %}</button>{% endif %}
+          </form>
+          {% endif %}{% endfor %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    <p class="text-xs text-stone-400">Assessed by {{ assessment.model }} · prompt v{{ assessment.prompt_version }} · interviewer and assessor are separate tasks.</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

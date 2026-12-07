@@ -1,0 +1,8 @@
+<header class="mb-6">
+  <p class="eyebrow">{{ goal.name }} · career</p>
+  <nav class="mt-3 flex gap-1 border-b border-stone-200 text-sm">
+    <a href="{% url 'career_home' goal.pk %}" class="-mb-px border-b-2 px-3 py-2 {% if tab == 'readiness' %}border-ink font-medium text-ink{% else %}border-transparent text-stone-500 hover:text-ink{% endif %}">Readiness</a>
+    {% if goal.job %}<a href="{% url 'career_job' goal.job.pk %}" class="-mb-px border-b-2 px-3 py-2 {% if tab == 'job' %}border-ink font-medium text-ink{% else %}border-transparent text-stone-500 hover:text-ink{% endif %}">Job opportunity</a>{% endif %}
+    <a href="{% url 'career_interviews' goal.pk %}" class="-mb-px border-b-2 px-3 py-2 {% if tab == 'interviews' %}border-ink font-medium text-ink{% else %}border-transparent text-stone-500 hover:text-ink{% endif %}">Interviews</a>
+  </nav>
+</header>
