@@ -162,3 +162,46 @@ class TutorMessage(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class Flashcard(models.Model):
+    """One recall prompt about a step. Scheduling is deterministic (learning/srs.py)."""
+
+    class Source(models.TextChoices):
+        AI = "ai", "Suggested from the lesson"
+        LEARNER = "learner", "Written by you"
+
+    step = models.ForeignKey(Step, on_delete=models.CASCADE, related_name="flashcards")
+    front = models.TextField()
+    back = models.TextField()
+    source = models.CharField(max_length=8, choices=Source, default=Source.LEARNER)
+    due_at = models.DateTimeField()
+    interval_days = models.FloatField(default=0)
+    ease = models.FloatField(default=2.5)
+    reps = models.PositiveIntegerField(default=0)
+    lapses = models.PositiveIntegerField(default=0)
+    last_reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["due_at", "id"]
+
+    def __str__(self):
+        return self.front[:60]
+
+
+class Review(models.Model):
+    class Grade(models.TextChoices):
+        AGAIN = "again", "Again"
+        HARD = "hard", "Hard"
+        GOOD = "good", "Good"
+        EASY = "easy", "Easy"
+
+    card = models.ForeignKey(Flashcard, on_delete=models.CASCADE, related_name="reviews")
+    grade = models.CharField(max_length=5, choices=Grade)
+    interval_before = models.FloatField()
+    interval_after = models.FloatField()
+    reviewed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-reviewed_at"]

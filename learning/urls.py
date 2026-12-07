@@ -8,6 +8,10 @@ urlpatterns = [
     path("steps/<int:pk>/explain/", views.explanation_generate, name="explanation_generate"),
     path("steps/<int:pk>/practice/", views.practice_page, name="practice"),
     path("steps/<int:pk>/tutor/", views.tutor_page, name="tutor"),
+    path("steps/<int:pk>/cards/generate/", views.cards_generate, name="cards_generate"),
+    path("steps/<int:pk>/cards/add/", views.card_add, name="card_add"),
+    path("cards/<int:pk>/review/", views.card_review, name="card_review"),
+    path("cards/<int:pk>/delete/", views.card_delete, name="card_delete"),
     path("steps/<int:pk>/tutor/ask/", views.tutor_ask, name="tutor_ask"),
     path("steps/<int:pk>/practice/generate/", views.practice_generate, name="practice_generate"),
     path("exercises/<int:pk>/answer/", views.exercise_answer, name="exercise_answer"),
@@ -18,4 +22,5 @@ urlpatterns = [
 goal_patterns = [
     path("state/", views.learning_state, name="learning_state"),
     path("map/", views.knowledge_map, name="knowledge_map"),
+    path("cards/", views.flashcards, name="flashcards"),
 ]

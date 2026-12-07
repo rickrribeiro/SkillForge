@@ -14,4 +14,9 @@ def goal_nav(request):
 
         path = active_path(current)
         nav_step = (next_step(path) or path.steps.first()) if path else None
-    return {"nav_goal": current, "nav_goals": goals, "nav_step": nav_step}
+    due = 0
+    if current:
+        from learning.cards import due_cards
+
+        due = due_cards(current).count()
+    return {"nav_goal": current, "nav_goals": goals, "nav_step": nav_step, "nav_due_cards": due}

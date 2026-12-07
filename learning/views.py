@@ -7,8 +7,8 @@ from django.views.decorators.http import require_POST
 from ai.engine import ai_available
 from ai.errors import AIError, ValidationFailed
 from ai.locks import AlreadyRunning, running, single_flight, tell_busy
-from learning import practice, services, state
-from learning.models import Adaptation, Exercise, Explanation
+from learning import cards, practice, services, state
+from learning.models import Adaptation, Exercise, Explanation, Flashcard, Review
 from learning.rendering import render_markdown
 from planning import paths
 from planning.gaps import current_analysis
@@ -59,7 +59,8 @@ def study(request, pk):
                 for e in Explanation.objects.filter(step__in=step.lineage()).order_by("created_at")
             ],
             "explain_draft": request.session.pop(f"explain-draft-{step.pk}", ""),
-            "in_flight": running(f"lesson:{step.pk}", f"explain:{step.pk}"),
+            "in_flight": running(f"lesson:{step.pk}", f"explain:{step.pk}", f"cards:{step.pk}"),
+            "step_cards": cards.cards_for_step(step).count(),
             "retry_exercise": state_retry_exercise(step),
         },
     )
@@ -282,6 +283,89 @@ def adaptation_decide(request, pk):
     if kind == "proposal":
         return redirect("path_proposal", pk=value.pk)
     return redirect("study", pk=value.pk)
+
+
+# --- flashcards and spaced repetition (E7) ---------------------------------------------
+
+
+@goal_view
+def flashcards(request, goal):
+    due = list(cards.due_cards(goal)[:1])
+    card = due[0] if due else None
+    all_cards = cards.cards_for_goal(goal).select_related("step").order_by("step__order", "created_at")
+    return render(
+        request,
+        "learning/flashcards.html",
+        {
+            "goal": goal,
+            "card": card,
+            "front_html": render_markdown(card.front) if card else "",
+            "back_html": render_markdown(card.back) if card else "",
+            "stats": cards.stats(goal),
+            "all_cards": all_cards,
+            "next_due": cards.cards_for_goal(goal).order_by("due_at").first(),
+            "grades": Review.Grade.choices,
+        },
+    )
+
+
+def _own_card(request, pk) -> Flashcard:
+    card = get_object_or_404(
+        Flashcard.objects.select_related("step__path__goal__profile"), pk=pk, step__path__goal__profile__user=request.user
+    )
+    request.goal = card.step.path.goal
+    return card
+
+
+@login_required
+@require_POST
+def card_review(request, pk):
+    card = _own_card(request, pk)
+    try:
+        cards.review(card, request.POST.get("grade", ""))
+    except ValueError:
+        messages.error(request, "Pick one of the grades.")
+    return redirect("flashcards", card.step.path.goal_id)
+
+
+@login_required
+@require_POST
+def card_delete(request, pk):
+    card = _own_card(request, pk)
+    card.delete()
+    messages.success(request, "Card deleted.")
+    return redirect("flashcards", card.step.path.goal_id)
+
+
+@login_required
+@require_POST
+def cards_generate(request, pk):
+    step = own_step(request, pk)
+    try:
+        with single_flight(f"cards:{step.pk}", "Writing flashcards for this step"):
+            made = cards.generate_cards(step)
+    except AlreadyRunning as exc:
+        tell_busy(request, exc)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    except AIError as exc:
+        messages.error(request, f"Flashcards could not be generated: {exc.user_message}")
+    else:
+        messages.success(request, f"{len(made)} flashcards added. They are due for a first review now.")
+    return redirect(reverse("study", args=[step.pk]) + "#cards")
+
+
+@login_required
+@require_POST
+def card_add(request, pk):
+    step = own_step(request, pk)
+    front, back = request.POST.get("front", "").strip()[:2000], request.POST.get("back", "").strip()[:2000]
+    if front and back:
+        cards.add_card(step, front, back)
+        messages.success(request, "Card added.")
+    else:
+        messages.error(request, "A card needs a question and an answer.")
+    return redirect(reverse("study", args=[step.pk]) + "#cards")
 
 
 # --- learning state (E8) and knowledge map (E2) ---------------------------------

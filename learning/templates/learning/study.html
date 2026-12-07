@@ -105,6 +105,24 @@
       {% endif %}
     </section>
 
+    <section id="cards" class="panel-pad">
+      <div class="flex items-baseline justify-between"><h2 class="h2">Flashcards</h2><a href="{% url 'flashcards' goal.pk %}" class="text-xs text-stone-500 underline">review</a></div>
+      <p class="mt-1 text-sm text-zinc-600">{{ step_cards }} card{{ step_cards|pluralize }} for this step. Recall practice keeps it from fading; it is not counted as evidence.</p>
+      {% if lesson %}
+      <form method="post" action="{% url 'cards_generate' step.pk %}" data-loading="Writing cards…" class="mt-3">{% csrf_token %}
+        <button class="btn-outline btn-sm" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>Suggest cards from the lesson</button>
+      </form>
+      {% endif %}
+      <details class="mt-3 text-sm">
+        <summary class="cursor-pointer text-stone-500">Write your own card</summary>
+        <form method="post" action="{% url 'card_add' step.pk %}" class="mt-2 space-y-2">{% csrf_token %}
+          <label class="sr-only" for="card-front">Question</label><textarea id="card-front" name="front" rows="2" class="input" placeholder="Question" required></textarea>
+          <label class="sr-only" for="card-back">Answer</label><textarea id="card-back" name="back" rows="2" class="input" placeholder="Answer" required></textarea>
+          <button class="btn-ghost btn-sm">Add card</button>
+        </form>
+      </details>
+    </section>
+
     <section class="panel-pad">
       <h2 class="h2">Something hard?</h2>
       <form method="post" action="{% url 'step_note' step.pk %}" class="mt-2 space-y-2">{% csrf_token %}

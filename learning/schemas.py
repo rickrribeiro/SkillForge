@@ -59,3 +59,12 @@ class TutorReply(BaseModel):
     suggestion: Literal["none", "practice", "explanation", "earlier_step", "later_step"] = Field(
         description="What would help next, if anything."
     )
+
+
+class CardDraft(BaseModel):
+    front: str = Field(description="A question that requires recalling or reasoning about one idea.")
+    back: str = Field(description="The answer, at most about 60 words.")
+
+
+class CardSet(BaseModel):
+    cards: list[CardDraft]

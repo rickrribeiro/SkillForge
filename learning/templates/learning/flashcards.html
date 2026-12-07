@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Flashcards · {{ goal.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pygments.css' %}">{% endblock %}
+{% block content %}
+<header class="mb-8">
+  <p class="eyebrow">{{ goal.name }} · flashcards</p>
+  <h1 class="h1 mt-1">Review</h1>
+  <p class="muted mt-1 max-w-2xl">Spaced repetition: cards you recall easily come back later, cards you miss come back soon. Recall keeps knowledge from fading; demonstrated understanding still comes from exercises.</p>
+  <p class="mt-2 font-mono text-xs text-stone-500">{{ stats.due }} due · {{ stats.reviewed }} reviewed at least once · {{ stats.total }} total</p>
+</header>
+
+{% if card %}
+<section class="panel-pad mx-auto max-w-2xl">
+  <p class="eyebrow">{{ card.step.title }}</p>
+  <div class="lesson lesson-compact mt-2">{{ front_html }}</div>
+  <details class="mt-4 border-t border-stone-100 pt-4">
+    <summary class="cursor-pointer font-medium text-ink">Show answer</summary>
+    <div class="lesson lesson-compact mt-2">{{ back_html }}</div>
+    <form method="post" action="{% url 'card_review' card.pk %}" class="mt-5 grid grid-cols-4 gap-2">{% csrf_token %}
+      {% for value, label in grades %}<button name="grade" value="{{ value }}" class="{% if value == 'again' %}btn-outline{% elif value == 'good' %}btn-primary{% else %}btn-ghost{% endif %} btn-sm">{{ label }}</button>{% endfor %}
+    </form>
+    <p class="mt-2 text-xs text-stone-500">Again: missed it · Hard: recalled with effort · Good: recalled · Easy: instant.</p>
+  </details>
+</section>
+{% elif stats.total %}
+<div class="panel-pad mx-auto max-w-2xl py-12 text-center">
+  <p class="h2">Nothing due</p>
+  <p class="muted mt-1">Next card is due {{ next_due.due_at|timeuntil }} from now.</p>
+</div>
+{% else %}
+<div class="panel-pad mx-auto max-w-2xl py-12 text-center">
+  <p class="h2">No cards yet</p>
+  <p class="muted mt-1">On any step with a masterclass, suggest cards from the lesson or write your own.</p>
+</div>
+{% endif %}
+
+{% if all_cards %}
+<details class="mt-10">
+  <summary class="cursor-pointer text-sm font-medium text-ink">All cards ({{ stats.total }})</summary>
+  <ul class="mt-3 divide-y divide-stone-100 rounded-lg border border-stone-200 bg-white text-sm">
+    {% for c in all_cards %}
+    <li class="flex items-start justify-between gap-3 px-4 py-2.5">
+      <div class="min-w-0"><p class="truncate text-zinc-800">{{ c.front|truncatechars:140 }}</p><p class="text-xs text-stone-400">{{ c.step.title }} · {{ c.get_source_display|lower }} · due {{ c.due_at|date:"M j" }}{% if c.lapses %} · missed {{ c.lapses }}×{% endif %}</p></div>
+      <form method="post" action="{% url 'card_delete' c.pk %}">{% csrf_token %}<button class="text-stone-400 hover:text-rose-600" aria-label="Delete card">✕</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% endblock %}
