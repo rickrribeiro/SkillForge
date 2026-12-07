@@ -247,6 +247,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D18. A tutor scoped to one step, grounded in its lesson and the learner's results
+
+- **When:** day 5
+- **Area:** agent setup, pedagogy
+- **Context:** learners get stuck between reading and practising, and a general chatbot would drift from the lesson's choices or hand out exercise answers.
+- **Options considered:** one global chat per goal; a chat per step that receives the step, the current lesson, the exercises with the learner's latest verdicts and misconceptions, and recent history.
+- **Choice:** a per-step conversation (`TutorMessage`). The prompt keeps to the lesson's technologies, answers briefly, guides instead of solving unanswered exercises (reference answers are never in its input), and returns a structured `suggestion` (practice, explanation, earlier or later step) that the UI turns into a link. The question is stored only together with a reply; on failure it stays in the box.
+- **Why:** narrow context gives precise answers and lets the server, not the model, decide what the model may see. Conversation never changes the learning state. Trade-off: questions spanning several steps get less context.
+- **Agent's role:** the agent designed the context and wrote tests that hidden answers never reach the prompt, history is carried, failures keep the question, and chatting adds no evidence.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
