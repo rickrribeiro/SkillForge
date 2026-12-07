@@ -1,21 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Skill profile{% endblock %}
+{% block title %}Developer profile{% endblock %}
 {% block content %}
 <header class="mb-8">
-  <p class="eyebrow">Step 1</p>
-  <h1 class="h1 mt-1">Skill profile</h1>
-  <p class="muted mt-1 max-w-2xl">What you already know and where you want to go. Levels here are <em>declared</em>: SkillForge keeps them apart from what you later <em>demonstrate</em> in exercises.</p>
+  <p class="eyebrow">Workspace</p>
+  <h1 class="h1 mt-1">Developer profile</h1>
+  <p class="muted mt-1 max-w-2xl">Who you are as a developer today, shared by all your learning goals. Levels here are <em>declared</em>: SkillForge keeps them apart from what you later <em>demonstrate</em> in exercises. Goals are managed in <a href="{% url 'my_learning' %}" class="underline">My Learning</a>.</p>
 </header>
-
-{% if recommendation %}
-<section class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border {% if recommendation.recommended and not profile.briefing %}border-ember-500/30 bg-ember-50{% else %}border-stone-200 bg-white{% endif %} px-5 py-4">
-  <div class="text-sm">
-    <p class="font-medium text-ink">Planning interview {% if profile.briefing %}<span class="tag-known">briefing saved</span>{% elif recommendation.recommended %}<span class="tag-ai">recommended</span>{% else %}<span class="tag-neutral">optional</span>{% endif %}</p>
-    <p class="text-zinc-600">{% if profile.briefing %}Your briefing goes to the gap analysis and the planner. You can redo it anytime.{% elif recommendation.recommended %}A few questions would help: {{ recommendation.reasons|join:"; " }}.{% else %}Your profile is specific enough; a short interview can still sharpen the plan.{% endif %}</p>
-  </div>
-  <a href="{% url 'profile_interview' %}" class="btn-outline">{% if profile.briefing %}Review{% else %}Open interview{% endif %}</a>
-</section>
-{% endif %}
 
 <div class="grid gap-6 lg:grid-cols-5">
   <section class="panel-pad lg:col-span-2" id="skills">
@@ -36,21 +26,9 @@
       </div>
       {% include "partials/field.html" with field=form.experience_summary %}
 
-      <h2 class="h2 border-t border-stone-100 pt-5">Goal</h2>
-      <div class="grid gap-4 sm:grid-cols-3">
-        {% include "partials/field.html" with field=form.goal_type class="sm:col-span-2" %}
-        {% include "partials/field.html" with field=form.weekly_hours %}
-      </div>
-      {% include "partials/field.html" with field=form.goal %}
-      {% include "partials/field.html" with field=form.target_skills %}
-
-      <h2 class="h2 border-t border-stone-100 pt-5">Preferences</h2>
-      <div class="grid gap-4 sm:grid-cols-2">
-        {% include "partials/field.html" with field=form.preferences %}
-        {% include "partials/field.html" with field=form.constraints %}
-      </div>
+      {% include "partials/field.html" with field=form.preferences %}
       <div class="flex items-center justify-between border-t border-stone-100 pt-5">
-        <p class="muted">Changing your goal later proposes a plan update; finished steps are kept when they still apply.</p>
+        <p class="muted">{% if goal_count %}Saving does not regenerate your {{ goal_count }} goal{{ goal_count|pluralize }}; each one offers a manual re-analysis.{% endif %}</p>
         <button class="btn-primary">Save profile</button>
       </div>
     </form>

@@ -12,13 +12,15 @@ from learning.rendering import render_markdown
 from planning import paths
 from planning.gaps import current_analysis
 from planning.models import Step
-from profiles.services import get_or_create_profile
+from profiles.goals import goal_view
 
 
 def own_step(request, pk) -> Step:
-    return get_object_or_404(
-        Step.objects.select_related("path", "path__profile", "module"), pk=pk, path__profile__user=request.user
+    step = get_object_or_404(
+        Step.objects.select_related("path__goal__profile", "module"), pk=pk, path__goal__profile__user=request.user
     )
+    request.goal = step.path.goal
+    return step
 
 
 @login_required
@@ -32,6 +34,7 @@ def study(request, pk):
         request,
         "learning/study.html",
         {
+            "goal": path.goal,
             "step": step,
             "path": path,
             "lesson": lesson,
@@ -78,6 +81,7 @@ def _practice_context(request, step):
         step__in=step.lineage(), status=Adaptation.Status.PROPOSED
     ).select_related("attempt", "attempt__exercise").first()
     return {
+        "goal": step.path.goal,
         "step": step,
         "path": step.path,
         "exercises": exercises,
@@ -104,7 +108,11 @@ def practice_generate(request, pk):
 
 
 def _own_exercise(request, pk) -> Exercise:
-    return get_object_or_404(Exercise.objects.select_related("step__path"), pk=pk, step__path__profile__user=request.user)
+    exercise = get_object_or_404(
+        Exercise.objects.select_related("step__path__goal__profile"), pk=pk, step__path__goal__profile__user=request.user
+    )
+    request.goal = exercise.step.path.goal
+    return exercise
 
 
 @login_required
@@ -136,8 +144,9 @@ def exercise_reveal(request, pk):
 @login_required
 @require_POST
 def adaptation_decide(request, pk):
-    adaptation = get_object_or_404(Adaptation, pk=pk, step__path__profile__user=request.user)
+    adaptation = get_object_or_404(Adaptation, pk=pk, step__path__goal__profile__user=request.user)
     step = adaptation.step
+    request.goal = step.path.goal
     try:
         outcome = practice.decide(adaptation, accept=request.POST.get("decision") == "accept")
     except ValidationFailed as exc:
@@ -167,20 +176,15 @@ def adaptation_decide(request, pk):
 # --- learning state (E8) and knowledge map (E2) ---------------------------------
 
 
-def _analysis_and_path(request):
-    profile = get_or_create_profile(request.user)
-    return profile, current_analysis(profile), paths.active_path(profile)
-
-
-@login_required
-def learning_state(request):
-    profile, analysis, path = _analysis_and_path(request)
+@goal_view
+def learning_state(request, goal):
+    analysis, path = current_analysis(goal), paths.active_path(goal)
     states = state.compute(analysis, path) if analysis else []
     return render(
         request,
         "learning/state.html",
         {
-            "profile": profile,
+            "goal": goal,
             "analysis": analysis,
             "states": states,
             "summary": state.summary(states),
@@ -190,11 +194,11 @@ def learning_state(request):
     )
 
 
-@login_required
-def knowledge_map(request):
-    profile, analysis, path = _analysis_and_path(request)
+@goal_view
+def knowledge_map(request, goal):
+    analysis, path = current_analysis(goal), paths.active_path(goal)
     graph = knowledge_graph(analysis, path) if analysis else None
-    return render(request, "learning/map.html", {"analysis": analysis, "graph": graph})
+    return render(request, "learning/map.html", {"goal": goal, "analysis": analysis, "graph": graph})
 
 
 def knowledge_graph(analysis, path) -> dict:

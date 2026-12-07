@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}New learning goal{% endblock %}
+{% block content %}
+<header class="mb-8 max-w-3xl">
+  <p class="eyebrow">My Learning</p>
+  <h1 class="h1 mt-1">New learning goal</h1>
+  <p class="muted mt-1">A goal is independent: its own interview, gap analysis, plan and evidence. It starts from your developer profile but never changes it, and it never changes your other goals.</p>
+</header>
+<form method="post" class="panel-pad max-w-3xl space-y-5">{% csrf_token %}
+  {% include "profiles/_goal_fields.html" %}
+  <div class="flex items-center justify-between border-t border-stone-100 pt-5">
+    <a href="{% url 'my_learning' %}" class="btn-ghost">Cancel</a>
+    <button class="btn-primary">Create goal</button>
+  </div>
+</form>
+{% endblock %}

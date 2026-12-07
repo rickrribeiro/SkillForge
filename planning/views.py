@@ -14,61 +14,42 @@ from planning import gaps, paths
 from planning.forms import AddRequiredSkillForm, RequiredStatusForm, WeeklyHoursForm
 from planning.models import PathProposal, RequiredSkill, Step, StepNote
 from planning.schemas import PathProposalSchema
+from planning import overview
+from profiles.goals import active_goal, goal_view
+from profiles.models import LearningGoal
 from profiles.services import get_or_create_profile, resolve_skill
 
 
 @login_required
 def dashboard(request):
+    """Global workspace: the active goal first, then the others."""
     profile = get_or_create_profile(request.user)
-    analysis = gaps.current_analysis(profile)
-    path = paths.active_path(profile)
-    open_proposal = profile.proposals.filter(applied_at__isnull=True, discarded_at__isnull=True).first()
-    context = {"profile": profile, "analysis": analysis, "path": path, "open_proposal": open_proposal}
-    if analysis:
-        context["focus_gaps"] = analysis.required.select_related("skill").exclude(
-            status=RequiredSkill.Status.KNOWN
-        ).filter(importance=RequiredSkill.Importance.CORE)[:6]
-    if path:
-        steps = list(path.steps.all())
+    current = active_goal(request.user)
+    goals = profile.goals.exclude(status=LearningGoal.Status.ARCHIVED)
+    context = {"profile": profile, "has_skills": profile.skills.exists()}
+    if current:
+        summary = overview.summarize(current)
         context |= {
-            "estimate": paths.estimate(steps, profile.weekly_hours),
-            "next_step": paths.next_step(path),
+            "goal": current,
+            "summary": summary,
+            "focus_gaps": summary.analysis.required.select_related("skill").exclude(
+                status=RequiredSkill.Status.KNOWN
+            ).filter(importance=RequiredSkill.Importance.CORE)[:6] if summary.analysis else [],
+            "estimate": paths.estimate(list(summary.path.steps.all()), current.weekly_hours) if summary.path else None,
             "difficulties": StepNote.objects.filter(
-                step__path=path, kind=StepNote.Kind.DIFFICULTY
-            ).select_related("step")[:5],
+                step__path=summary.path, kind=StepNote.Kind.DIFFICULTY
+            ).select_related("step")[:5] if summary.path else [],
+            "others": [overview.summarize(g) for g in goals.exclude(pk=current.pk)[:4]],
         }
-    context["action"] = _next_action(profile, analysis, path, open_proposal, context.get("next_step"))
     return render(request, "planning/dashboard.html", context)
-
-
-def _next_action(profile, analysis, path, proposal, step) -> dict:
-    """The single most useful thing to do now."""
-    if not profile.has_goal or not profile.skills.exists():
-        return {"label": "Describe your skills and goal", "url": reverse("profile"),
-                "why": "Everything else is personalized from your profile."}
-    if not analysis:
-        return {"label": "Run your gap analysis", "url": reverse("gap_analysis"),
-                "why": "Find out what your goal needs that you do not have yet."}
-    if proposal:
-        return {"label": "Review the plan proposal", "url": reverse("path_proposal", args=[proposal.pk]),
-                "why": "A new plan is waiting. Nothing changes until you apply it."}
-    if not path:
-        return {"label": "Build your learning path", "url": reverse("learning_path"),
-                "why": "Turn the gaps into an ordered plan with estimates."}
-    if step:
-        return {"label": step.title, "url": reverse("study", args=[step.pk]),
-                "why": step.objective, "step": step}
-    return {"label": "Review your learning state", "url": reverse("learning_path"),
-            "why": "All steps are done. Completion is not mastery: keep practising."}
 
 
 # --- gap analysis -------------------------------------------------------------
 
 
-@login_required
-def gap_analysis(request):
-    profile = get_or_create_profile(request.user)
-    analysis = gaps.current_analysis(profile)
+@goal_view
+def gap_analysis(request, goal):
+    analysis = gaps.current_analysis(goal)
     groups = []
     if analysis:
         required = analysis.required.select_related("skill").prefetch_related("transfers_from")
@@ -84,8 +65,9 @@ def gap_analysis(request):
         request,
         "planning/gap_analysis.html",
         {
-            "profile": profile,
+            "goal": goal,
             "analysis": analysis,
+            "profile_changed": bool(analysis) and goal.profile.updated_at > analysis.created_at,
             "groups": groups,
             "add_form": AddRequiredSkillForm(),
             "ai_ready": ai_available(),
@@ -95,23 +77,22 @@ def gap_analysis(request):
     )
 
 
-@login_required
 @require_POST
-def gap_run(request):
-    profile = get_or_create_profile(request.user)
-    if not profile.has_goal:
-        messages.error(request, "Add a learning goal to your profile first.")
-        return redirect("profile")
+@goal_view
+def gap_run(request, goal):
+    if not goal.has_goal:
+        messages.error(request, "Describe this learning goal first.")
+        return redirect("goal_overview", goal.pk)
     if request.POST.get("mode") == "graph":
         try:
-            gaps.analyze_with_graph(profile)
+            gaps.analyze_with_graph(goal)
         except gaps.FallbackUnavailable as exc:
             messages.error(request, str(exc))
         else:
             messages.warning(request, "Fallback analysis created from the skill graph (no AI).")
-        return redirect("gap_analysis")
+        return redirect("gap_analysis", goal.pk)
     try:
-        gaps.analyze_with_ai(profile)
+        gaps.analyze_with_ai(goal)
     except AIError as exc:
         messages.error(
             request,
@@ -120,45 +101,48 @@ def gap_run(request):
         request.session["offer_gap_fallback"] = True
     else:
         messages.success(request, "Gap analysis ready. Review and correct it, then confirm.")
-    return redirect("gap_analysis")
+    return redirect("gap_analysis", goal.pk)
 
 
 def _own_required(request, pk) -> RequiredSkill:
-    return get_object_or_404(
-        RequiredSkill, pk=pk, analysis__profile__user=request.user, analysis__is_current=True
+    required = get_object_or_404(
+        RequiredSkill.objects.select_related("analysis__goal__profile"), pk=pk, analysis__goal__profile__user=request.user, analysis__is_current=True
     )
+    request.goal = required.analysis.goal
+    return required
 
 
 @login_required
 @require_POST
 def gap_skill_status(request, pk):
     required = _own_required(request, pk)
+    goal = request.goal
     form = RequiredStatusForm(request.POST, instance=required)
     if form.is_valid():
         required = form.save(commit=False)
         required.edited_by_learner = True
         required.save()
         messages.success(request, f"{required.skill.name} marked as {required.get_status_display().lower()}.")
-    return redirect("gap_analysis")
+    return redirect("gap_analysis", goal.pk)
 
 
 @login_required
 @require_POST
 def gap_skill_remove(request, pk):
     required = _own_required(request, pk)
+    goal = request.goal
     with transaction.atomic():
         required.analysis.prerequisites.filter(skill=required.skill).delete()
         required.analysis.prerequisites.filter(requires=required.skill).delete()
         required.delete()
     messages.success(request, f"Removed {required.skill.name} from the required skills.")
-    return redirect("gap_analysis")
+    return redirect("gap_analysis", goal.pk)
 
 
-@login_required
 @require_POST
-def gap_skill_add(request):
-    profile = get_or_create_profile(request.user)
-    analysis = gaps.current_analysis(profile)
+@goal_view
+def gap_skill_add(request, goal):
+    analysis = gaps.current_analysis(goal)
     form = AddRequiredSkillForm(request.POST)
     if analysis and form.is_valid():
         skill = resolve_skill(request.user, form.cleaned_data["name"])
@@ -175,32 +159,31 @@ def gap_skill_add(request):
             messages.warning(request, f"{skill.name} is already in the list.")
         else:
             messages.success(request, f"Added {skill.name}.")
-    return redirect("gap_analysis")
+    return redirect("gap_analysis", goal.pk)
 
 
-@login_required
 @require_POST
-def gap_confirm(request):
-    analysis = gaps.current_analysis(get_or_create_profile(request.user))
+@goal_view
+def gap_confirm(request, goal):
+    analysis = gaps.current_analysis(goal)
     if analysis:
         gaps.confirm(analysis)
         messages.success(request, "Gap analysis confirmed. You can now build your learning path.")
-        return redirect("learning_path")
-    return redirect("gap_analysis")
+        return redirect("learning_path", goal.pk)
+    return redirect("gap_analysis", goal.pk)
 
 
 # --- learning path --------------------------------------------------------------
 
 
-@login_required
-def learning_path(request):
-    profile = get_or_create_profile(request.user)
-    path = paths.active_path(profile)
+@goal_view
+def learning_path(request, goal):
+    path = paths.active_path(goal)
     context = {
-        "profile": profile,
+        "goal": goal,
         "path": path,
-        "analysis": gaps.current_analysis(profile),
-        "open_proposal": profile.proposals.filter(applied_at__isnull=True, discarded_at__isnull=True).first(),
+        "analysis": gaps.current_analysis(goal),
+        "open_proposal": goal.proposals.filter(applied_at__isnull=True, discarded_at__isnull=True).first(),
         "ai_ready": ai_available(),
         "offer_fallback": request.session.pop("offer_path_fallback", False),
     }
@@ -211,53 +194,59 @@ def learning_path(request):
                 {"module": m, "steps": [s for s in steps if s.module_id == m.pk]}
                 for m in path.modules.all()
             ],
-            "estimate": paths.estimate(steps, profile.weekly_hours),
+            "estimate": paths.estimate(steps, goal.weekly_hours),
             "next_step": paths.next_step(path),
-            "versions": profile.paths.count(),
+            "versions": goal.paths.count(),
             "stale_analysis": path.analysis_id != getattr(context["analysis"], "pk", None),
         }
     return render(request, "planning/learning_path.html", context)
 
 
-@login_required
 @require_POST
-def path_propose(request):
-    profile = get_or_create_profile(request.user)
-    if not gaps.current_analysis(profile):
+@goal_view
+def path_propose(request, goal):
+    if not gaps.current_analysis(goal):
         messages.error(request, "Run the gap analysis first.")
-        return redirect("gap_analysis")
+        return redirect("gap_analysis", goal.pk)
     reason = request.POST.get("reason", "").strip()[:1000]
     try:
         if request.POST.get("mode") == "graph":
-            proposal = paths.propose_with_graph(profile, reason)
+            proposal = paths.propose_with_graph(goal, reason)
         else:
-            proposal = paths.propose_with_ai(profile, reason)
+            proposal = paths.propose_with_ai(goal, reason)
     except AIError as exc:
         messages.error(request, f"The planner failed: {exc.user_message} Your current plan was kept.")
         request.session["offer_path_fallback"] = True
-        return redirect("learning_path")
+        return redirect("learning_path", goal.pk)
     except ValidationFailed as exc:
         messages.error(request, f"Could not build a plan: {exc}")
-        return redirect("learning_path")
+        return redirect("learning_path", goal.pk)
     return redirect("path_proposal", pk=proposal.pk)
+
+
+def _own_proposal(request, pk) -> PathProposal:
+    proposal = get_object_or_404(PathProposal.objects.select_related("goal__profile"), pk=pk, goal__profile__user=request.user)
+    request.goal = proposal.goal
+    return proposal
 
 
 @login_required
 def path_proposal(request, pk):
-    proposal = get_object_or_404(PathProposal, pk=pk, profile__user=request.user)
+    proposal = _own_proposal(request, pk)
     schema = PathProposalSchema.model_validate(proposal.payload)
     changes = {s["key"]: s for s in proposal.diff["steps"]}
-    profile = proposal.profile
+    goal = proposal.goal
     total = sum(s.effort_hours for m in schema.modules for s in m.steps)
     return render(
         request,
         "planning/proposal.html",
         {
+            "goal": goal,
             "proposal": proposal,
             "schema": schema,
             "modules": [(m, [(s, changes.get(s.key, {})) for s in m.steps]) for m in schema.modules],
             "total_hours": total,
-            "weeks": paths.estimate_hours(total, profile.weekly_hours),
+            "weeks": paths.estimate_hours(total, goal.weekly_hours),
         },
     )
 
@@ -265,7 +254,8 @@ def path_proposal(request, pk):
 @login_required
 @require_POST
 def path_proposal_decide(request, pk):
-    proposal = get_object_or_404(PathProposal, pk=pk, profile__user=request.user)
+    proposal = _own_proposal(request, pk)
+    goal = proposal.goal
     if request.POST.get("decision") == "apply":
         try:
             path = paths.apply_proposal(proposal)
@@ -276,7 +266,7 @@ def path_proposal_decide(request, pk):
     else:
         paths.discard_proposal(proposal)
         messages.success(request, "Proposal discarded. Your plan did not change.")
-    return redirect("learning_path")
+    return redirect("learning_path", goal.pk)
 
 
 def _back(request):
@@ -284,11 +274,13 @@ def _back(request):
     target = request.POST.get("next", "")
     if url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
         return redirect(target)
-    return redirect("learning_path")
+    return redirect("learning_path", request.goal.pk)
 
 
 def _own_step(request, pk) -> Step:
-    return get_object_or_404(Step, pk=pk, path__profile__user=request.user)
+    step = get_object_or_404(Step.objects.select_related("path__goal__profile"), pk=pk, path__goal__profile__user=request.user)
+    request.goal = step.path.goal
+    return step
 
 
 @login_required
@@ -313,14 +305,13 @@ def step_note(request, pk):
     return _back(request)
 
 
-@login_required
 @require_POST
-def weekly_hours(request):
-    profile = get_or_create_profile(request.user)
-    form = WeeklyHoursForm(request.POST, instance=profile)
+@goal_view
+def weekly_hours(request, goal):
+    form = WeeklyHoursForm(request.POST, instance=goal)
     if form.is_valid():
         form.save()
-        messages.success(request, f"Availability set to {profile.weekly_hours} h/week. Estimates updated; the plan itself did not change.")
+        messages.success(request, f"Availability set to {goal.weekly_hours} h/week. Estimates updated; the plan itself did not change.")
     else:
         messages.error(request, "Enter between 1 and 60 hours per week.")
-    return redirect("learning_path")
+    return redirect("learning_path", goal.pk)

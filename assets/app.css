@@ -46,6 +46,7 @@
   .tag-fallback { @apply tag bg-zinc-800 text-amber-300; }
   .nav-link { @apply flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-zinc-400 hover:bg-white/5 hover:text-white; }
   .nav-link.active { @apply bg-white/10 text-white; }
+  .nav-section { @apply hidden px-2.5 pt-1 pb-1 font-mono text-[10px] uppercase tracking-wider text-zinc-500 lg:block; }
 }
 
 .htmx-indicator { display: none; }

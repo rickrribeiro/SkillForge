@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}My Learning{% endblock %}
+{% block content %}
+<header class="mb-8 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="eyebrow">Workspace</p>
+    <h1 class="h1 mt-1">My Learning</h1>
+    <p class="muted mt-1 max-w-2xl">Each goal is an independent journey with its own interview, gap analysis, plan, lessons and evidence. They all share your developer profile.</p>
+  </div>
+  <a href="{% url 'goal_create' %}" class="btn-primary">New learning goal</a>
+</header>
+
+{% if not active and not archived %}
+  <div class="panel-pad py-16 text-center">
+    <p class="h2">No learning goals yet</p>
+    <p class="muted mx-auto mt-1 max-w-md">Create one for each thing you want to learn — a new stack, a role, a project.</p>
+    <a href="{% url 'goal_create' %}" class="btn-primary mt-5">Create your first goal</a>
+  </div>
+{% endif %}
+
+<div class="grid gap-4 lg:grid-cols-2">
+  {% for s in active %}
+  <div class="relative">
+    {% include "profiles/partials/goal_card.html" with s=s %}
+    {% if s.goal.pk == current_id %}<span class="absolute -top-2 left-4 rounded bg-ember-600 px-1.5 py-0.5 font-mono text-[10px] uppercase text-white">active</span>{% endif %}
+    <details class="mt-1 px-1 text-sm">
+      <summary class="cursor-pointer text-xs text-stone-500">Manage</summary>
+      <div class="mt-2 flex flex-wrap items-center gap-2">
+        <form method="post" action="{% url 'goal_rename' s.goal.pk %}" class="flex items-center gap-1">{% csrf_token %}
+          <label for="name-{{ s.goal.pk }}" class="sr-only">Name</label>
+          <input id="name-{{ s.goal.pk }}" name="name" value="{{ s.goal.name }}" maxlength="120" required class="input !py-1 text-sm">
+          <button class="btn-ghost btn-sm">Rename</button>
+        </form>
+        <form method="post" action="{% url 'goal_status' s.goal.pk %}" class="flex flex-wrap gap-1">{% csrf_token %}
+          {% if s.goal.status == "paused" %}<button name="action" value="resume" class="btn-outline btn-sm">Resume</button>
+          {% elif s.goal.status == "completed" %}<button name="action" value="reopen" class="btn-outline btn-sm">Reopen</button>
+          {% else %}<button name="action" value="pause" class="btn-ghost btn-sm">Pause</button>{% endif %}
+          {% if s.goal.status == "in_progress" or s.goal.status == "paused" %}<button name="action" value="complete" class="btn-ghost btn-sm">Mark completed</button>{% endif %}
+          <button name="action" value="archive" class="btn-ghost btn-sm">Archive</button>
+        </form>
+      </div>
+    </details>
+  </div>
+  {% endfor %}
+</div>
+
+{% if archived %}
+<section class="mt-10">
+  <h2 class="h2">Archived</h2>
+  <p class="muted">Kept with all their history. Restore one to work on it again.</p>
+  <ul class="mt-3 divide-y divide-stone-100 rounded-lg border border-stone-200 bg-white">
+    {% for g in archived %}
+    <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+      <span class="text-zinc-700">{{ g.name }}</span>
+      <form method="post" action="{% url 'goal_status' g.pk %}">{% csrf_token %}<button name="action" value="restore" class="btn-ghost btn-sm">Restore</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

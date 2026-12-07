@@ -5,7 +5,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from catalog.models import Skill
-from profiles.models import DeclaredSkill, LearnerProfile
+from profiles.models import DeclaredSkill, LearnerProfile, LearningGoal
 
 DEMO_USERNAME = "demo"
 DEMO_PASSWORD = "skillforge-demo"
@@ -41,16 +41,22 @@ class Command(BaseCommand):
                 "Has designed a microservice split and owns system design reviews. "
                 "No production experience with Go."
             ),
-            goal_type=LearnerProfile.GoalType.NEW_STACK,
+            preferences="Learn by building; compare with Node.js where it helps. Short theory, real code.",
+        )
+        goal = LearningGoal.objects.create(
+            profile=profile,
+            name="Go backend engineer",
+            goal_type=LearningGoal.GoalType.NEW_STACK,
             goal=(
                 "Become a productive backend engineer in Go: write idiomatic, concurrent HTTP "
                 "services with PostgreSQL that a Go team would accept in code review."
             ),
             weekly_hours=6,
-            preferences="Learn by building; compare with Node.js where it helps. Short theory, real code.",
             constraints="About 6 hours per week, mostly weekends.",
         )
-        profile.target_skills.set([Skill.objects.get(official_id=52)])
+        goal.target_skills.set([Skill.objects.get(official_id=52)])
+        profile.active_goal = goal
+        profile.save(update_fields=["active_goal"])
         for official_id, level, years in DECLARED:
             DeclaredSkill.objects.create(
                 profile=profile,

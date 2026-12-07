@@ -3,12 +3,12 @@
 {% block content %}
 <header class="mb-8 flex flex-wrap items-end justify-between gap-4">
   <div>
-    <p class="eyebrow">Step 2</p>
+    <p class="eyebrow">{{ goal.name }}</p>
     <h1 class="h1 mt-1">Gap analysis</h1>
     <p class="muted mt-1 max-w-2xl">What your goal requires, compared with what you declared. Correct anything that looks wrong: you know your experience better than any model.</p>
   </div>
-  {% if profile.has_goal %}
-  <form method="post" action="{% url 'gap_run' %}" data-loading="Analyzing your goal…" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+  {% if goal.has_goal %}
+  <form method="post" action="{% url 'gap_run' goal.pk %}" data-loading="Analyzing your goal…" class="flex flex-wrap items-center gap-2">{% csrf_token %}
     {% if analysis %}<span class="hidden text-xs text-stone-500 sm:inline">Re-running replaces the current list (kept in history).</span>{% endif %}
     <button name="mode" value="graph" class="btn-outline" title="Deterministic, uses only the skill graph">Use skill graph only</button>
     <button name="mode" value="ai" class="btn-accent" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>{% if analysis %}Re-run AI analysis{% else %}Run AI analysis{% endif %}</button>
@@ -23,15 +23,15 @@
     <p class="font-medium">The AI could not produce a valid analysis.</p>
     <p>You can continue with a deterministic analysis built only from the official skill graph and your profile. It will be labelled as fallback.</p>
   </div>
-  <form method="post" action="{% url 'gap_run' %}">{% csrf_token %}<button name="mode" value="graph" class="btn-primary">Use skill-graph fallback</button></form>
+  <form method="post" action="{% url 'gap_run' goal.pk %}">{% csrf_token %}<button name="mode" value="graph" class="btn-primary">Use skill-graph fallback</button></form>
 </div>
 {% endif %}
 
-{% if not profile.has_goal %}
+{% if not goal.has_goal %}
   <div class="panel-pad py-16 text-center">
     <p class="h2">Start with your goal</p>
     <p class="muted mx-auto mt-1 max-w-md">The analysis compares your declared skills with what a concrete goal requires.</p>
-    <a href="{% url 'profile' %}" class="btn-primary mt-5">Complete your profile</a>
+    <a href="{% url 'goal_overview' goal.pk %}" class="btn-primary mt-5">Describe this goal</a>
   </div>
 {% elif not analysis %}
   <div class="panel-pad py-16 text-center">
@@ -47,8 +47,10 @@
     </div>
     <p class="mt-3 text-[15px] leading-relaxed text-ink">{{ analysis.goal_interpretation }}</p>
     <p class="mt-2 text-sm leading-relaxed text-zinc-600">{{ analysis.summary }}</p>
-    {% if analysis.goal_snapshot != profile.goal %}
+    {% if analysis.goal_snapshot != goal.goal %}
       <p class="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Your goal changed since this analysis. Re-run it to update the required skills.</p>
+    {% elif profile_changed %}
+      <p class="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Your developer profile changed since this analysis. Nothing was updated automatically; re-run the analysis if the change matters for this goal.</p>
     {% endif %}
   </section>
 
@@ -96,7 +98,7 @@
   </div>
 
   <section class="mt-6 grid gap-4 lg:grid-cols-2">
-    <form method="post" action="{% url 'gap_skill_add' %}" class="panel-pad">{% csrf_token %}
+    <form method="post" action="{% url 'gap_skill_add' goal.pk %}" class="panel-pad">{% csrf_token %}
       <h2 class="h2">Add a required skill</h2>
       <p class="muted mb-3">Pick from the skill graph or type something it lacks.</p>
       <datalist id="skill-names">{% for n in skill_names %}<option value="{{ n }}">{% endfor %}</datalist>
@@ -111,7 +113,7 @@
         <h2 class="h2">Looks right?</h2>
         <p class="muted">Confirming tells the planner to build your learning path from this list.</p>
       </div>
-      <form method="post" action="{% url 'gap_confirm' %}" class="mt-3 flex justify-end">{% csrf_token %}<button class="btn-primary">Confirm and plan →</button></form>
+      <form method="post" action="{% url 'gap_confirm' goal.pk %}" class="mt-3 flex justify-end">{% csrf_token %}<button class="btn-primary">Confirm and plan →</button></form>
     </div>
   </section>
 {% endif %}

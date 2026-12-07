@@ -11,7 +11,8 @@ urlpatterns = [
     path("exercises/<int:pk>/reveal/", views.exercise_reveal, name="exercise_reveal"),
     path("adaptations/<int:pk>/decide/", views.adaptation_decide, name="adaptation_decide"),
 ]
-urlpatterns += [
+# Mounted at /goals/<goal_id>/.
+goal_patterns = [
     path("state/", views.learning_state, name="learning_state"),
     path("map/", views.knowledge_map, name="knowledge_map"),
 ]

@@ -3,7 +3,7 @@
 {% block content %}
 {% if not path %}
   <header class="mb-8">
-    <p class="eyebrow">Step 3</p>
+    <p class="eyebrow">{{ goal.name }}</p>
     <h1 class="h1 mt-1">Learning path</h1>
   </header>
   {% if open_proposal %}{% include "planning/partials/proposal_banner.html" %}{% endif %}
@@ -12,12 +12,12 @@
     {% if not analysis %}
       <p class="h2">First, find your gaps</p>
       <p class="muted mx-auto mt-1 max-w-md">The planner builds steps only for what you are missing, so it needs a gap analysis.</p>
-      <a href="{% url 'gap_analysis' %}" class="btn-primary mt-5">Go to gap analysis</a>
+      <a href="{% url 'gap_analysis' goal.pk %}" class="btn-primary mt-5">Go to gap analysis</a>
     {% else %}
       <p class="h2">Build your learning path</p>
       <p class="muted mx-auto mt-1 max-w-lg">The Learning Planner sequences foundations before practice, uses what transfers from your experience, and gives each step an objective, practice and verifiable criteria. You review it before anything is saved.</p>
       {% if not analysis.confirmed_at %}<p class="mt-2 text-sm text-amber-700">Tip: confirm your gap analysis first so the plan reflects your corrections.</p>{% endif %}
-      <form method="post" action="{% url 'path_propose' %}" data-loading="Planning…" class="mt-6 flex flex-wrap justify-center gap-2">{% csrf_token %}
+      <form method="post" action="{% url 'path_propose' goal.pk %}" data-loading="Planning…" class="mt-6 flex flex-wrap justify-center gap-2">{% csrf_token %}
         <button name="mode" value="graph" class="btn-outline">Build from skill graph only</button>
         <button name="mode" value="ai" class="btn-accent" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>Generate with AI</button>
         <p data-loading-hint hidden class="w-full text-xs text-stone-500">The planner usually needs 30–90 seconds.</p>
@@ -102,8 +102,8 @@
           {% else %}<p class="mt-1 text-xl font-semibold text-ink">Done</p>{% endif %}
           <p class="text-xs text-stone-500">at {{ estimate.weekly_hours }} h/week. An estimate from the planner's effort figures, not a promise.</p>
         </div>
-        <form method="post" action="{% url 'path_weekly_hours' %}" class="mt-3 flex items-end gap-2">{% csrf_token %}
-          <div class="field flex-1"><label for="hours" class="!text-xs">Hours per week</label><input id="hours" class="input" type="number" name="weekly_hours" min="1" max="60" step="0.5" value="{{ profile.weekly_hours }}"></div>
+        <form method="post" action="{% url 'path_weekly_hours' goal.pk %}" class="mt-3 flex items-end gap-2">{% csrf_token %}
+          <div class="field flex-1"><label for="hours" class="!text-xs">Hours per week</label><input id="hours" class="input" type="number" name="weekly_hours" min="1" max="60" step="0.5" value="{{ goal.weekly_hours }}"></div>
           <button class="btn-outline">Update</button>
         </form>
       </section>
@@ -111,7 +111,7 @@
       <section class="panel-pad">
         <h2 class="h2">Update the plan</h2>
         <p class="muted mt-1">Changed your goal, found something hard, or want a different focus? You will see every change before it is applied, and finished steps keep their progress when they still mean the same.</p>
-        <form method="post" action="{% url 'path_propose' %}" data-loading="Replanning…" class="mt-3 space-y-2">{% csrf_token %}
+        <form method="post" action="{% url 'path_propose' goal.pk %}" data-loading="Replanning…" class="mt-3 space-y-2">{% csrf_token %}
           <textarea name="reason" rows="3" class="input" placeholder="e.g. I struggle with channels; I need more practice before the project."></textarea>
           <div class="flex flex-wrap justify-end gap-2">
             <button name="mode" value="graph" class="btn-ghost btn-sm">Skill graph only</button>

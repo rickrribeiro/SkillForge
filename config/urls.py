@@ -2,11 +2,20 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
+from learning.urls import goal_patterns as learning_goal_patterns
+from planning.urls import goal_patterns as planning_goal_patterns
+from profiles.urls import goal_list_patterns
+from profiles.urls import goal_patterns as profile_goal_patterns
 from profiles.views import signup
 
 urlpatterns = [
     path("", include("planning.urls")),
     path("profile/", include("profiles.urls")),
+    path("goals/", include(goal_list_patterns)),
+    path(
+        "goals/<int:goal_id>/",
+        include(profile_goal_patterns + planning_goal_patterns + learning_goal_patterns),
+    ),
     path("ai/", include("ai.urls")),
     path("study/", include("learning.urls")),
     path("accounts/login/", auth_views.LoginView.as_view(), name="login"),

@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from catalog.models import Skill
-from profiles.models import DeclaredSkill, LearnerProfile
+from profiles.models import DeclaredSkill, LearnerProfile, LearningGoal
 
 User = get_user_model()
 
@@ -13,22 +13,27 @@ class ProfileTests(TestCase):
         self.user = User.objects.create_user("ana", password="pw-12345-x")
         self.client.force_login(self.user)
 
-    def test_profile_is_persisted(self):
+    def test_profile_and_goal_are_persisted_separately(self):
         response = self.client.post(
-            reverse("profile"),
+            reverse("profile"), {"current_role": "Senior backend engineer", "years_experience": 8}
+        )
+        self.assertRedirects(response, reverse("profile"))
+        response = self.client.post(
+            reverse("goal_create"),
             {
-                "current_role": "Senior backend engineer",
-                "years_experience": 8,
+                "name": "Go backend",
                 "goal_type": "new_stack",
                 "goal": "Become productive in Go backend services",
                 "target_skills": [Skill.objects.get(official_id=52).pk],
                 "weekly_hours": "6",
             },
         )
-        self.assertRedirects(response, reverse("profile"))
+        goal = LearningGoal.objects.get(profile__user=self.user)
+        self.assertRedirects(response, reverse("goal_overview", args=[goal.pk]))
+        self.assertEqual(goal.goal, "Become productive in Go backend services")
+        self.assertEqual(list(goal.target_skills.values_list("official_id", flat=True)), [52])
         profile = LearnerProfile.objects.get(user=self.user)
-        self.assertEqual(profile.goal, "Become productive in Go backend services")
-        self.assertEqual(list(profile.target_skills.values_list("official_id", flat=True)), [52])
+        self.assertEqual((profile.current_role, profile.active_goal), ("Senior backend engineer", goal))
 
     def test_known_name_maps_to_official_skill(self):
         self.client.post(reverse("profile_skill_add"), {"name": "node.js", "level": 4})
@@ -63,9 +68,10 @@ class DemoSeedTests(TestCase):
 
         call_command("seed_demo", verbosity=0)
         user = User.objects.get(username="demo")
+        goal = user.profile.goals.get()
         self.client.force_login(user)
-        self.client.post(reverse("gap_run"), {"mode": "graph"})
-        self.client.post(reverse("path_propose"), {"mode": "graph"})
+        self.client.post(reverse("gap_run", args=[goal.pk]), {"mode": "graph"})
+        self.client.post(reverse("path_propose", args=[goal.pk]), {"mode": "graph"})
         from planning.models import PathProposal
 
         proposal = PathProposal.objects.get()

@@ -8,9 +8,12 @@ from django.views.decorators.http import require_POST
 from ai.engine import ai_available
 from ai.errors import AIError
 from catalog.models import Skill
+from planning import overview
+from profiles import goals as goal_service
 from profiles import interview as interview_service
-from profiles.forms import DeclaredSkillForm, ProfileForm, SkillLevelForm
-from profiles.models import DeclaredSkill, Interview, LearnerProfile
+from profiles.forms import DeclaredSkillForm, GoalForm, ProfileForm, RenameGoalForm, SkillLevelForm
+from profiles.goals import goal_view
+from profiles.models import DeclaredSkill, Interview, LearnerProfile, LearningGoal
 from profiles.services import declare_skill, get_or_create_profile
 
 
@@ -23,13 +26,16 @@ def signup(request):
     return render(request, "registration/signup.html", {"form": form})
 
 
+# --- developer profile (global) ----------------------------------------------
+
+
 @login_required
 def profile_edit(request):
     profile = get_or_create_profile(request.user)
     form = ProfileForm(request.POST or None, instance=profile)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Profile saved.")
+        messages.success(request, "Profile saved. Existing goals keep their analyses until you re-run them.")
         return redirect("profile")
     return render(
         request,
@@ -39,12 +45,14 @@ def profile_edit(request):
             "profile": profile,
             "skill_form": DeclaredSkillForm(),
             "skill_names": Skill.objects.visible_to(request.user).values_list("name", flat=True),
-            "recommendation": interview_service.recommend(profile) if profile.has_goal else None,
+            "goal_count": profile.goals.exclude(status=LearningGoal.Status.ARCHIVED).count(),
         },
     )
 
 
 def _skills_partial(request, profile, skill_form=None):
+    # Declared skills are part of the profile: mark it changed so goals can offer a re-analysis.
+    profile.save(update_fields=["updated_at"])
     return render(
         request,
         "profiles/partials/skill_list.html",
@@ -82,42 +90,120 @@ def skill_remove(request, pk):
     return _skills_partial(request, profile)
 
 
-# --- interview (extension E1) ------------------------------------------------
-
-
-def _open_interview(profile):
-    return profile.interviews.exclude(status=Interview.Status.SAVED).first()
+# --- My Learning ----------------------------------------------------------------
 
 
 @login_required
-def interview_page(request):
+def my_learning(request):
     profile = get_or_create_profile(request.user)
-    current = _open_interview(profile)
+    goals = list(profile.goals.prefetch_related("target_skills"))
+    active = [overview.summarize(g) for g in goals if not g.is_archived]
     return render(
         request,
-        "profiles/interview.html",
+        "profiles/my_learning.html",
         {
             "profile": profile,
-            "interview": current,
-            "recommendation": interview_service.recommend(profile),
-            "ai_ready": ai_available(),
-            "manual_draft": interview_service.manual_briefing(current) if current else "",
-            "granularities": LearnerProfile.Granularity.choices,
+            "active": active,
+            "archived": [g for g in goals if g.is_archived],
+            "current_id": profile.active_goal_id,
         },
     )
 
 
 @login_required
+def goal_create(request):
+    form = GoalForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        goal = goal_service.create_goal(request.user, **form.cleaned_data)
+        messages.success(request, f"“{goal.name}” created. It has its own interview, analysis, plan and progress.")
+        return redirect("goal_overview", goal.pk)
+    return render(request, "profiles/goal_form.html", {"form": form})
+
+
+@goal_view
+def goal_overview(request, goal):
+    form = GoalForm(request.POST or None, instance=goal, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Goal saved. Re-run its gap analysis when you want the plan to reflect the change.")
+        return redirect("goal_overview", goal.pk)
+    return render(
+        request,
+        "profiles/goal_overview.html",
+        {
+            "goal": goal,
+            "form": form,
+            "summary": overview.summarize(goal),
+            "recommendation": interview_service.recommend(goal) if goal.has_goal else None,
+        },
+    )
+
+
 @require_POST
-def interview_action(request):
-    profile = get_or_create_profile(request.user)
-    current = _open_interview(profile)
+@goal_view
+def goal_rename(request, goal):
+    form = RenameGoalForm(request.POST, instance=goal)
+    if form.is_valid() and form.cleaned_data["name"].strip():
+        form.save()
+        messages.success(request, "Renamed.")
+    if request.POST.get("back") == "overview":
+        return redirect("goal_overview", goal.pk)
+    return redirect("my_learning")
+
+
+@require_POST
+@goal_view
+def goal_status(request, goal):
+    action = request.POST.get("action", "")
+    if goal_service.change_status(goal, action):
+        messages.success(request, f"“{goal.name}” is now {goal.get_status_display().lower()}.")
+    else:
+        messages.error(request, "That change is not possible from the current status.")
+    return redirect("my_learning")
+
+
+@login_required
+@require_POST
+def goal_switch(request):
+    goal = goal_service.own_goal(request.user, request.POST.get("goal"))
+    goal_service.remember(goal)
+    return redirect("goal_overview", goal.pk)
+
+
+# --- interview (extension E1), per goal -------------------------------------------
+
+
+def _open_interview(goal):
+    return goal.interviews.exclude(status=Interview.Status.SAVED).first()
+
+
+@goal_view
+def interview_page(request, goal):
+    current = _open_interview(goal)
+    return render(
+        request,
+        "profiles/interview.html",
+        {
+            "goal": goal,
+            "interview": current,
+            "recommendation": interview_service.recommend(goal),
+            "ai_ready": ai_available(),
+            "manual_draft": interview_service.manual_briefing(current) if current else "",
+            "granularities": LearningGoal.Granularity.choices,
+        },
+    )
+
+
+@require_POST
+@goal_view
+def interview_action(request, goal):
+    current = _open_interview(goal)
     action = request.POST.get("action")
     try:
         if action == "start":
             if current:
                 current.delete()
-            interview_service.start(profile)
+            interview_service.start(goal)
         elif action in ("answer", "skip") and current:
             text = request.POST.get("answer", "")[:2000]
             if action == "answer" and not text.strip():
@@ -133,15 +219,15 @@ def interview_action(request):
                 current, request.POST.get("briefing", "")[:6000], request.POST.get("granularity", "")
             )
             messages.success(request, "Briefing saved. The gap analysis and planner will use it.")
-            return redirect("gap_analysis")
+            return redirect("gap_analysis", goal.pk)
         elif action == "manual":
-            current = current or Interview.objects.create(profile=profile, status=Interview.Status.FINISHED)
+            current = current or Interview.objects.create(goal=goal, status=Interview.Status.FINISHED)
             current.status = Interview.Status.FINISHED
             current.briefing = current.briefing or interview_service.manual_briefing(current)
             current.save()
         elif action == "discard" and current:
             current.delete()
-            messages.success(request, "Interview discarded. Your profile did not change.")
+            messages.success(request, "Interview discarded. Your goal did not change.")
     except AIError as exc:
         messages.error(request, f"The interviewer failed: {exc.user_message} Your answers are kept.")
-    return redirect("profile_interview")
+    return redirect("profile_interview", goal.pk)

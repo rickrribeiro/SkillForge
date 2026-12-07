@@ -71,6 +71,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "ai.context_processors.ai_status",
+                "profiles.context_processors.goal_nav",
             ],
         },
     },

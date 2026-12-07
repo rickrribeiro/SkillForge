@@ -3,12 +3,12 @@
 {% block title %}Knowledge map{% endblock %}
 {% block content %}
 <header class="mb-6 max-w-3xl">
-  <p class="eyebrow">Knowledge map</p>
+  <p class="eyebrow">{{ goal.name }} · knowledge map</p>
   <h1 class="h1 mt-1">Your goal, as a graph</h1>
   <p class="muted mt-1">Only the skills this goal needs. Solid arrows are learning prerequisites decided for your goal; dashed lines show what transfers from your current skills. The official skill graph's categories are not shown as prerequisites. Select a skill for details.</p>
 </header>
 {% if not graph %}
-  <div class="panel-pad py-12 text-center"><p class="h2">No map yet</p><p class="muted mt-1">The map is built from your gap analysis.</p><a href="{% url 'gap_analysis' %}" class="btn-primary mt-4">Go to gap analysis</a></div>
+  <div class="panel-pad py-12 text-center"><p class="h2">No map yet</p><p class="muted mt-1">The map is built from your gap analysis.</p><a href="{% url 'gap_analysis' goal.pk %}" class="btn-primary mt-4">Go to gap analysis</a></div>
 {% else %}
   <div class="mb-3 flex flex-wrap gap-3 text-xs text-zinc-600">
     <span class="flex items-center gap-1"><span class="h-3 w-3 rounded border border-stone-300 bg-stone-100"></span>your skill</span>

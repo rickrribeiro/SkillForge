@@ -2,13 +2,13 @@
 {% block title %}Learning state{% endblock %}
 {% block content %}
 <header class="mb-8 max-w-3xl">
-  <p class="eyebrow">Learning state</p>
+  <p class="eyebrow">{{ goal.name }} · learning state</p>
   <h1 class="h1 mt-1">What the evidence says</h1>
   <p class="muted mt-1">Each skill shows the furthest stage your evidence supports, and what that is based on. Declaring, reading and marking done are tracked, but only correct answers to exercises show understanding, application or autonomy — and only unaided ones show autonomy.</p>
 </header>
 
 {% if not analysis %}
-  <div class="panel-pad py-12 text-center"><p class="h2">Nothing to show yet</p><p class="muted mt-1">Run the gap analysis to get skills to track.</p><a href="{% url 'gap_analysis' %}" class="btn-primary mt-4">Go to gap analysis</a></div>
+  <div class="panel-pad py-12 text-center"><p class="h2">Nothing to show yet</p><p class="muted mt-1">Run the gap analysis to get skills to track.</p><a href="{% url 'gap_analysis' goal.pk %}" class="btn-primary mt-4">Go to gap analysis</a></div>
 {% else %}
   {% if recommendation %}
   <section class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-ink p-5 text-white">

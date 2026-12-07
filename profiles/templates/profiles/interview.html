@@ -2,7 +2,7 @@
 {% block title %}Planning interview{% endblock %}
 {% block content %}
 <header class="mb-8 max-w-3xl">
-  <p class="eyebrow">Optional · before planning</p>
+  <p class="eyebrow">{{ goal.name }} · optional, before planning</p>
   <h1 class="h1 mt-1">Planning interview</h1>
   <p class="muted mt-1">A few targeted questions so the plan fits your real starting point and context. The interviewer stops as soon as more questions would not change your plan — skip anything, or finish whenever you like.</p>
 </header>
@@ -14,12 +14,12 @@
         {% if recommendation.recommended %}
           <p class="text-sm text-zinc-800"><span class="font-medium">Recommended</span> because {{ recommendation.reasons|join:"; " }}.</p>
         {% else %}
-          <p class="text-sm text-zinc-800">Your profile is already specific. The interview is optional; it can still sharpen scope and starting point.</p>
+          <p class="text-sm text-zinc-800">This goal is already specific. The interview is optional; it can still sharpen scope and starting point.</p>
         {% endif %}
-        <form method="post" action="{% url 'profile_interview_action' %}" data-loading="Preparing the first question…" class="mt-5 flex flex-wrap gap-2">{% csrf_token %}
+        <form method="post" action="{% url 'profile_interview_action' goal.pk %}" data-loading="Preparing the first question…" class="mt-5 flex flex-wrap gap-2">{% csrf_token %}
           <button name="action" value="start" class="btn-accent" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>Start interview</button>
           <button name="action" value="manual" class="btn-outline">Write the briefing myself</button>
-          <a href="{% url 'gap_analysis' %}" class="btn-ghost">Skip to gap analysis →</a>
+          <a href="{% url 'gap_analysis' goal.pk %}" class="btn-ghost">Skip to gap analysis →</a>
         </form>
       </div>
     {% else %}
@@ -43,7 +43,7 @@
       </ol>
 
       {% if interview.pending_question %}
-      <form method="post" action="{% url 'profile_interview_action' %}" data-loading="Thinking…" class="panel-pad mt-6 space-y-3">{% csrf_token %}
+      <form method="post" action="{% url 'profile_interview_action' goal.pk %}" data-loading="Thinking…" class="panel-pad mt-6 space-y-3">{% csrf_token %}
         {% if interview.pending_question.suggestions %}
         <div class="flex flex-wrap gap-2">
           {% for s in interview.pending_question.suggestions %}
@@ -63,7 +63,7 @@
         <p data-loading-hint hidden class="text-right text-xs text-stone-500">Usually 5–20 seconds.</p>
       </form>
       {% elif interview.status == "active" %}
-      <form method="post" action="{% url 'profile_interview_action' %}" data-loading="Retrying…" class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{% csrf_token %}
+      <form method="post" action="{% url 'profile_interview_action' goal.pk %}" data-loading="Retrying…" class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{% csrf_token %}
         <span>The interviewer did not answer. Your answers are saved: retry, or write the briefing yourself from them.</span>
         <span class="flex gap-2">
           <button name="action" value="manual" class="btn-outline btn-sm">Write it myself</button>
@@ -71,7 +71,7 @@
         </span>
       </form>
       {% elif interview.status == "finished" %}
-      <form method="post" action="{% url 'profile_interview_action' %}" class="panel-pad mt-6 space-y-4">{% csrf_token %}
+      <form method="post" action="{% url 'profile_interview_action' goal.pk %}" class="panel-pad mt-6 space-y-4">{% csrf_token %}
         <div>
           <h2 class="h2">Your planning briefing</h2>
           <p class="muted">Edit anything that is wrong. Only what you save here is sent to the gap analysis and the planner.</p>
@@ -80,7 +80,7 @@
         <div class="field">
           <label for="granularity">Plan granularity</label>
           <select id="granularity" name="granularity" class="input">
-            {% for v, l in granularities %}<option value="{{ v }}" {% if v == interview.suggested_granularity or not interview.suggested_granularity and v == profile.granularity %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            {% for v, l in granularities %}<option value="{{ v }}" {% if v == interview.suggested_granularity or not interview.suggested_granularity and v == goal.granularity %}selected{% endif %}>{{ l }}</option>{% endfor %}
           </select>
           {% if interview.suggested_granularity %}<p class="help">Suggested by the interviewer: {{ interview.suggested_granularity }}.</p>{% endif %}
         </div>
@@ -101,14 +101,14 @@
       <ul class="mt-2 list-disc space-y-1 pl-4 text-sm text-zinc-700">{% for a in interview.open_assumptions %}<li>{{ a }}</li>{% endfor %}</ul>
     </section>
     {% endif %}
-    {% if profile.briefing %}
+    {% if goal.briefing %}
     <section class="panel-pad">
       <h2 class="h2">Saved briefing</h2>
-      <p class="mt-2 whitespace-pre-line text-sm text-zinc-700">{{ profile.briefing|truncatechars:700 }}</p>
+      <p class="mt-2 whitespace-pre-line text-sm text-zinc-700">{{ goal.briefing|truncatechars:700 }}</p>
     </section>
     {% endif %}
     {% if interview %}
-    <form method="post" action="{% url 'profile_interview_action' %}">{% csrf_token %}<button name="action" value="start" class="btn-ghost btn-sm" {% if not ai_ready %}disabled{% endif %}>Restart interview</button></form>
+    <form method="post" action="{% url 'profile_interview_action' goal.pk %}">{% csrf_token %}<button name="action" value="start" class="btn-ghost btn-sm" {% if not ai_ready %}disabled{% endif %}>Restart interview</button></form>
     {% endif %}
   </aside>
 </div>

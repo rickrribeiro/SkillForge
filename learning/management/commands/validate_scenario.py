@@ -27,7 +27,7 @@ from learning.models import Adaptation
 from planning import gaps, paths
 from profiles import interview as interview_service
 from profiles.management.commands.seed_demo import DECLARED
-from profiles.models import DeclaredSkill, LearnerProfile
+from profiles.models import DeclaredSkill, LearnerProfile, LearningGoal
 
 USERNAME = "validation-learner"
 
@@ -181,7 +181,8 @@ class Command(BaseCommand):
         })
         return result.answer
 
-    def make_profile(self) -> LearnerProfile:
+    def make_profile(self) -> LearningGoal:
+        """The synthetic developer profile and its single learning goal; returns the goal."""
         User = get_user_model()
         User.objects.filter(username=USERNAME).delete()
         user = User.objects.create_user(USERNAME, password=None)
@@ -193,24 +194,29 @@ class Command(BaseCommand):
                 "Builds REST APIs and event-driven services in Node.js/TypeScript (Express, NestJS), "
                 "PostgreSQL, Docker and AWS (ECS, Lambda, SQS). No production Go."
             ),
-            goal_type=LearnerProfile.GoalType.NEW_STACK,
-            goal="Learn Go for backend work.",
-            weekly_hours=6,
             preferences="Learn by building.",
         )
-        profile.target_skills.set([Skill.objects.get(official_id=52)])
+        goal = LearningGoal.objects.create(
+            profile=profile,
+            name="Go",
+            goal_type=LearningGoal.GoalType.NEW_STACK,
+            goal="Learn Go for backend work.",
+            weekly_hours=6,
+        )
+        goal.target_skills.set([Skill.objects.get(official_id=52)])
         for official_id, level, years in DECLARED:
             DeclaredSkill.objects.create(
                 profile=profile, skill=Skill.objects.get(official_id=official_id), level=level, years=years
             )
-        return profile
+        return goal
 
     def write(self, name: str, text: str):
         (self.out / name).write_text(text.rstrip() + "\n")
 
     # --- formatters -------------------------------------------------------------
 
-    def profile_md(self, p: LearnerProfile) -> str:
+    def profile_md(self, g: LearningGoal) -> str:
+        p = g.profile
         skills = "\n".join(
             f"| {d.skill.name} | {'official #' + str(d.skill.official_id) if d.skill.is_official else 'extended'} | "
             f"{d.get_level_display()} | {d.years} |"
@@ -220,11 +226,11 @@ class Command(BaseCommand):
 
 - **Role:** {p.current_role} · {p.years_experience} years
 - **Experience:** {p.experience_summary}
-- **Goal type:** {p.get_goal_type_display()}
-- **Goal (deliberately short, to exercise the interview):** {p.goal}
-- **Target skills:** {', '.join(s.name for s in p.target_skills.all())}
-- **Hours/week:** {p.weekly_hours}
 - **Preferences:** {p.preferences}
+- **Learning goal:** {g.name} ({g.get_goal_type_display()})
+- **Goal (deliberately short, to exercise the interview):** {g.goal}
+- **Target skills:** {', '.join(s.name for s in g.target_skills.all())}
+- **Hours/week:** {g.weekly_hours}
 
 | Declared skill | Graph | Level | Years |
 |---|---|---|---|

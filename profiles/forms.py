@@ -1,39 +1,54 @@
 from django import forms
 
 from catalog.models import Skill
-from profiles.models import DeclaredSkill, LearnerProfile
+from profiles.models import DeclaredSkill, LearnerProfile, LearningGoal
 
 
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = LearnerProfile
-        fields = [
-            "current_role",
-            "years_experience",
-            "experience_summary",
-            "goal_type",
-            "goal",
-            "target_skills",
-            "weekly_hours",
-            "preferences",
-            "constraints",
-        ]
+        fields = ["current_role", "years_experience", "experience_summary", "preferences"]
         widgets = {
             "experience_summary": forms.Textarea(attrs={"rows": 4}),
+            "preferences": forms.Textarea(attrs={"rows": 2}),
+        }
+        labels = {"preferences": "General learning preferences"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "input")
+
+
+class GoalForm(forms.ModelForm):
+    class Meta:
+        model = LearningGoal
+        fields = ["name", "goal_type", "goal", "target_skills", "weekly_hours", "preferences", "constraints"]
+        widgets = {
             "goal": forms.Textarea(attrs={"rows": 3}),
             "preferences": forms.Textarea(attrs={"rows": 2}),
             "constraints": forms.Textarea(attrs={"rows": 2}),
             "target_skills": forms.SelectMultiple(attrs={"size": 8}),
         }
-        labels = {"weekly_hours": "Hours per week", "goal": "Learning goal"}
+        labels = {
+            "name": "Name",
+            "goal": "What you want to be able to do",
+            "weekly_hours": "Hours per week",
+            "preferences": "Preferences for this goal",
+        }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
-        user = self.instance.user
         self.fields["target_skills"].queryset = Skill.objects.visible_to(user)
         self.fields["goal"].required = True
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "input")
+
+
+class RenameGoalForm(forms.ModelForm):
+    class Meta:
+        model = LearningGoal
+        fields = ["name"]
 
 
 class DeclaredSkillForm(forms.Form):

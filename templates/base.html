@@ -20,13 +20,28 @@
       </a>
     </div>
     {% with name=request.resolver_match.url_name %}
-    <nav class="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible">
+    <nav class="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible" aria-label="Main">
+      <p class="nav-section">Workspace</p>
       <a class="nav-link {% if name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">Dashboard</a>
-      <a class="nav-link {% if 'profile' in name %}active{% endif %}" href="{% url 'profile' %}">Skill profile</a>
-      <a class="nav-link {% if 'gap' in name %}active{% endif %}" href="{% url 'gap_analysis' %}">Gap analysis</a>
-      <a class="nav-link {% if 'path' in name or 'step' in name or name == 'study' or name == 'practice' %}active{% endif %}" href="{% url 'learning_path' %}">Learning path</a>
-      <a class="nav-link {% if name == 'knowledge_map' %}active{% endif %}" href="{% url 'knowledge_map' %}">Knowledge map</a>
-      <a class="nav-link {% if name == 'learning_state' %}active{% endif %}" href="{% url 'learning_state' %}">Learning state</a>
+      <a class="nav-link {% if name == 'profile' %}active{% endif %}" href="{% url 'profile' %}">Developer profile</a>
+      <a class="nav-link {% if name == 'my_learning' or name == 'goal_create' %}active{% endif %}" href="{% url 'my_learning' %}">My Learning</a>
+      {% if nav_goal %}
+      <div class="mt-3 lg:border-t lg:border-white/10 lg:pt-3">
+        <form method="post" action="{% url 'goal_switch' %}" class="px-2 pb-1">{% csrf_token %}
+          <label for="goal-switch" class="nav-section !p-0">Learning goal</label>
+          <select id="goal-switch" name="goal" onchange="this.form.submit()" class="mt-1 w-full truncate rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white">
+            {% for g in nav_goals %}<option value="{{ g.pk }}" class="text-ink" {% if g.pk == nav_goal.pk %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+            {% if nav_goal.is_archived %}<option value="{{ nav_goal.pk }}" class="text-ink" selected>{{ nav_goal.name }} (archived)</option>{% endif %}
+          </select>
+          <noscript><button class="mt-1 text-xs text-zinc-400 underline">Switch</button></noscript>
+        </form>
+      </div>
+      <a class="nav-link {% if name == 'goal_overview' or 'interview' in name %}active{% endif %}" href="{% url 'goal_overview' nav_goal.pk %}">Goal overview</a>
+      <a class="nav-link {% if 'gap' in name %}active{% endif %}" href="{% url 'gap_analysis' nav_goal.pk %}">Gap analysis</a>
+      <a class="nav-link {% if 'path' in name or 'step' in name or name == 'study' or name == 'practice' %}active{% endif %}" href="{% url 'learning_path' nav_goal.pk %}">Learning path</a>
+      <a class="nav-link {% if name == 'knowledge_map' %}active{% endif %}" href="{% url 'knowledge_map' nav_goal.pk %}">Knowledge map</a>
+      <a class="nav-link {% if name == 'learning_state' %}active{% endif %}" href="{% url 'learning_state' nav_goal.pk %}">Learning state</a>
+      {% endif %}
       <a class="nav-link {% if 'settings' in name or 'openai' in name %}active{% endif %} lg:mt-auto" href="{% url 'ai_settings' %}">Settings</a>
     </nav>
     {% endwith %}

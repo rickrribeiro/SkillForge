@@ -1,0 +1,11 @@
+<div class="grid gap-4 sm:grid-cols-3">
+  {% include "partials/field.html" with field=form.name class="sm:col-span-2" %}
+  {% include "partials/field.html" with field=form.weekly_hours %}
+</div>
+{% include "partials/field.html" with field=form.goal_type %}
+{% include "partials/field.html" with field=form.goal %}
+{% include "partials/field.html" with field=form.target_skills %}
+<div class="grid gap-4 sm:grid-cols-2">
+  {% include "partials/field.html" with field=form.preferences %}
+  {% include "partials/field.html" with field=form.constraints %}
+</div>

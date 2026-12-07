@@ -4,7 +4,7 @@
 {% block head %}<link rel="stylesheet" href="{% static 'css/pygments.css' %}">{% endblock %}
 {% block content %}
 <nav class="mb-4 flex flex-wrap items-center gap-2 text-xs text-stone-500">
-  <a href="{% url 'learning_path' %}" class="hover:text-ink">Learning path</a><span>/</span><span>{{ step.module.title }}</span>
+  <a href="{% url 'learning_path' goal.pk %}" class="hover:text-ink">Learning path</a><span>/</span><span>{{ step.module.title }}</span>
 </nav>
 <header class="mb-4">
   <h1 class="h1">{{ step.title }}</h1>

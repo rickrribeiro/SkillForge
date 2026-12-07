@@ -1,0 +1,21 @@
+<article class="panel-pad flex flex-col gap-3" id="goal-{{ s.goal.pk }}">
+  <div class="flex items-start justify-between gap-3">
+    <div class="min-w-0">
+      <a href="{% url 'goal_overview' s.goal.pk %}" class="font-semibold text-ink hover:underline">{{ s.goal.name }}</a>
+      <p class="mt-0.5 truncate text-xs text-stone-500">{{ s.goal.get_goal_type_display }} · {{ s.goal.weekly_hours }} h/week</p>
+    </div>
+    <span class="tag-neutral shrink-0">{{ s.goal.get_status_display }}</span>
+  </div>
+  {% if s.total %}
+    <div>
+      <div class="h-1.5 overflow-hidden rounded-full bg-stone-100"><div class="h-full rounded-full bg-emerald-500" style="width: {{ s.percent_done }}%"></div></div>
+      <p class="mt-1 text-xs text-stone-500">{{ s.done }}/{{ s.total }} steps done · plan v{{ s.path.version }}</p>
+    </div>
+  {% else %}
+    <p class="text-xs text-stone-500">{% if s.analysis %}Gap analysis ready, no plan yet.{% else %}Not analysed yet.{% endif %}</p>
+  {% endif %}
+  <div class="text-sm">
+    <p class="eyebrow">Next</p>
+    <a href="{{ s.action.url }}" class="text-ink underline decoration-stone-300 hover:decoration-ink">{{ s.action.label }}</a>
+  </div>
+</article>
