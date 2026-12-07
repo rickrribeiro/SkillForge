@@ -57,6 +57,12 @@ def _interview_results(goal) -> dict[str, dict]:
     return results
 
 
+def _unpractised(row: Row) -> str:
+    if len(row.unpractised) <= 2:
+        return "Exercise evidence on: " + " and ".join(row.unpractised) + "."
+    return f"Exercise evidence on {len(row.unpractised)} of the {len(row.via)} competencies that train it."
+
+
 def _classify(row: Row) -> None:
     level = (row.interview or {}).get("level")
     if row.exercise and not row.unpractised:
@@ -70,10 +76,9 @@ def _classify(row: Row) -> None:
     elif row.declared:
         row.category = "declared"
     missing = {
-        "demonstrated": "Exercise evidence on: " + ", ".join(row.unpractised) + "." if row.unpractised
+        "demonstrated": _unpractised(row) if row.unpractised
         else "" if row.exercise_stage == "autonomy" else "No unaided application yet.",
-        "develop": "A correct exercise answer after the difficulty."
-        if not row.unpractised else "Exercise evidence on: " + ", ".join(row.unpractised) + ".",
+        "develop": "A correct exercise answer after the difficulty." if not row.unpractised else _unpractised(row),
         "discussed": "Practical evidence: an interview shows reasoning, not implementation.",
         "declared": "Any assessed evidence: a declaration is self-reported.",
         "not_assessed": "Any evidence: not studied, practised or discussed yet.",
