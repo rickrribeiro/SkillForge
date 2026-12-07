@@ -39,7 +39,7 @@ The first command should list the commits for that decision. The second should s
 | Interface (API, CLI, UI, other) | Web UI (server-rendered Django + HTMX) |
 | Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5 |
 | LLM used in the agent feature | OpenAI models via Sign in with ChatGPT (user's ChatGPT plan) |
-| Extensions built, if any | _in progress_ |
+| Extensions built, if any | E1 interview, masterclasses, exercises and assessment, adaptation, learning state, knowledge map, tutor, flashcards with spaced repetition; multiple learning goals per user |
 
 ## Decisions
 

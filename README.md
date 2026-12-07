@@ -10,11 +10,27 @@ SkillForge does not just list topics. It maps your goal onto the official skill 
 
 | Capability | Where | What it does |
 |---|---|---|
-| Skill profile | *Skill profile* | Declared skills (from `skills.json` or your own), levels, years, experience, goal type (stack, role, project, specialization), weekly hours, preferences. Declared ≠ demonstrated. |
+| Skill profile | *Developer profile*, *My Learning* | The developer profile holds declared skills (from `skills.json` or your own), levels, years, experience and general preferences. Each **learning goal** has its own goal type (stack, role, project, specialization), target skills, weekly hours and constraints. Declared ≠ demonstrated. |
 | Gap analysis | *Gap analysis* | The Gap Analyst maps the goal onto official skills (original ids), adds finer goal-specific knowledge as *extended* skills, and classifies each as **covered**, **transferable** (what carries over and what does not) or **gap**, with contextual prerequisites. You reclassify, add, remove and confirm. |
 | Learning path | *Learning path* | The Learning Planner proposes modules and steps (objective, rationale, prerequisites, effort, outcome, practice, completion criteria). Code validates it and computes effort and a duration range from your weekly hours. |
 | Progress check | *Learning path*, *Dashboard* | Start / done / reset, next step (respecting prerequisites), difficulties, plan updates shown as a diff (kept / changed / added / removed) and applied only on confirmation; equivalent steps keep their progress, changed ones need a re-check. |
 | Agent feature | everywhere | AI agents do the analysis and planning; deterministic code validates, persists atomically and does all arithmetic. Failures are named, never stored, and a labelled skill-graph fallback is offered. |
+
+## Learning extensions
+
+Each learning goal is an independent journey (its own interview, analysis, plan versions, lessons, exercises, evidence, tutor and flashcards) on top of one shared developer profile; manage them in **My Learning**.
+
+| Extension | What it does |
+|---|---|
+| Planning interview | Optional, recommended by rules; one question at a time; produces an editable briefing per goal. |
+| Masterclasses | On-demand lesson per step with a fixed pedagogical arc, restricted Mermaid diagrams and collapsed answers. *Explain this differently* adds a short complementary explanation instead of rewriting the lesson. |
+| Practice and assessment | Exercises with criteria; the server decides the attempt's condition (unaided, with hint, retry, after the solution); feedback per criterion. |
+| Adaptation | One evidence-linked suggestion per difficulty; plan changes go through the reviewed-diff path. |
+| Learning state and knowledge map | Evidence stages per skill with their basis; the goal's subgraph with prerequisites and transfer sources. |
+| Tutor | Per-step chat grounded in the lesson and your results; never sees hidden answers. |
+| Flashcards | Cards suggested from the lesson or written by you, scheduled by a deterministic spaced-repetition rule. |
+
+Slow generations run once per target: a second submit, reload or tab is told what is already running, and the page refreshes when it is done.
 
 ## Run it locally
 
@@ -56,7 +72,7 @@ Tests use a scripted fake engine; they never call a model or the network.
 ```
 config/    settings, URLs
 catalog/   Skill graph: official skills (original ids) + extended skills (x- keys)
-profiles/  LearnerProfile, DeclaredSkill, demo seed
+profiles/  LearnerProfile, DeclaredSkill, LearningGoal, interview, demo seed
 planning/  GapAnalysis, LearningPath versions, Steps, proposals/diffs, estimates, validation
 ai/        run_task(), Sign in with ChatGPT client, fake engine, prompts/, AIRun log
 learning/  lessons, exercises, tutor, flashcards (extensions)
