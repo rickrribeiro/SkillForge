@@ -26,6 +26,7 @@ class SkillState:
     evidence: dict[str, str] = field(default_factory=dict)  # stage -> human-readable basis
     supported: list[str] = field(default_factory=list)  # correct answers given with help
     difficulties: list[str] = field(default_factory=list)
+    unresolved: list[Exercise] = field(default_factory=list)  # last answer was not correct
 
     @property
     def skill(self):
@@ -57,6 +58,7 @@ def compute(analysis: GapAnalysis, path: LearningPath | None) -> list[SkillState
         .select_related("exercise")
         .order_by("created_at")
     )
+    last_verdict = {a.exercise_id: a.verdict for a in attempts}  # attempts are in time order
     open_adaptations = list(
         Adaptation.objects.filter(step_id__in=all_step_ids, status=Adaptation.Status.PROPOSED)
     )
@@ -80,8 +82,11 @@ def compute(analysis: GapAnalysis, path: LearningPath | None) -> list[SkillState
                     continue
                 when = f"{a.created_at:%b} {a.created_at.day}"
                 title = a.exercise.title
-                if a.verdict in (Attempt.Verdict.GAP, Attempt.Verdict.PARTIAL) and a.misconception:
+                resolved = last_verdict[a.exercise_id] == Attempt.Verdict.CORRECT
+                if a.verdict in (Attempt.Verdict.GAP, Attempt.Verdict.PARTIAL) and a.misconception and not resolved:
                     state.difficulties.append(f"{a.misconception} (“{title}”, {when})")
+                if not resolved and a.exercise not in state.unresolved:
+                    state.unresolved.append(a.exercise)
                 if a.verdict != Attempt.Verdict.CORRECT or a.condition == Attempt.Condition.SOLUTION_SEEN:
                     continue
                 unaided = a.condition == Attempt.Condition.INDEPENDENT
@@ -124,6 +129,13 @@ def recommendation(states: list[SkillState], path: LearningPath | None) -> dict 
             if Adaptation.objects.filter(step__in=step.lineage(), status=Adaptation.Status.PROPOSED).exists():
                 return {"step": step, "where": "practice",
                         "why": f"An exercise showed difficulty with {s.skill.name}; a targeted suggestion is waiting."}
+    for s in states:
+        if s.unresolved:
+            ex = s.unresolved[0]
+            step = next((st for st in s.steps if ex.step_id in {x.pk for x in st.lineage()}), ex.step)
+            return {"step": step, "where": "practice",
+                    "why": f"Your last answer to “{ex.title}” did not yet show {s.skill.name}; "
+                           "answer it again to show the difficulty is resolved."}
     for s in states:
         if s.required.needs_learning and "completed" in s.evidence and "understanding" not in s.evidence and s.steps:
             step = s.steps[0]

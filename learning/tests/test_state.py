@@ -3,7 +3,7 @@ from django.urls import reverse
 
 from ai.engine import FakeEngine
 from learning import state
-from learning.models import Exercise
+from learning.models import Adaptation, Exercise
 from learning.tests.helpers import assessment, exercise_set, learner_with_path, lesson_payload
 from planning import paths
 from planning.models import Step
@@ -55,6 +55,19 @@ class LearningStateTests(TestCase):
         self.answer(Exercise.objects.first(), "gap")
         self.assertTrue(any("Thinks sends never block" in d for d in self.skill_state().difficulties))
         self.assertContains(self.client.get(reverse("learning_state")), "Thinks sends never block")
+
+    def test_a_later_correct_answer_resolves_the_difficulty(self):
+        FakeEngine.script(exercise_set())
+        self.client.post(reverse("practice_generate", args=[self.step.pk]))
+        exercise = Exercise.objects.first()
+        self.answer(exercise, "partial")
+        Adaptation.objects.update(status=Adaptation.Status.ACCEPTED)
+        rec = state.recommendation(state.compute(self.analysis, self.path), self.path)
+        self.assertEqual((rec["step"], rec["where"]), (self.step, "practice"))
+        self.assertIn("answer it again", rec["why"])
+        self.answer(exercise, "correct")
+        s = self.skill_state()
+        self.assertEqual((s.difficulties, s.unresolved), ([], []))
 
     def test_map_contains_only_the_goal_subgraph(self):
         response = self.client.get(reverse("knowledge_map"))
