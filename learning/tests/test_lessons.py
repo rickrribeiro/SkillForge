@@ -1,0 +1,87 @@
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from ai.engine import FakeEngine
+from ai.errors import AIError, FailureKind
+from learning.models import Lesson
+from learning.rendering import render_markdown
+from learning.services import current_lesson
+from learning.tests.helpers import learner_with_path, lesson_payload
+from planning import paths
+from planning.models import PathProposal, Step
+from planning.tests.factories import path_proposal
+
+
+class RenderingSecurityTests(TestCase):
+    def test_html_and_scripts_from_the_model_are_never_rendered(self):
+        out = render_markdown('<script>alert(1)</script><img src=x onerror="x()"> [a](javascript:x())')
+        self.assertNotIn("<script", out)
+        self.assertNotIn("<img", out)
+        self.assertNotIn("javascript:", out)
+
+    def test_code_keeps_operators_escaped_and_highlighted(self):
+        out = render_markdown("```go\nv := <-ch\n```")
+        self.assertIn("&lt;-", out)
+        self.assertIn('class="highlight"', out)
+
+    def test_only_safe_mermaid_reaches_the_client(self):
+        ok = render_markdown("```mermaid\nsequenceDiagram\n  A->>B: hi\n```")
+        self.assertIn('<pre class="mermaid">', ok)
+        bad = render_markdown('```mermaid\nflowchart LR\n  A --> B\n  click A "javascript:x()"\n```')
+        self.assertNotIn('class="mermaid"', bad)
+        directive = render_markdown("```mermaid\n%%{init: {}}%%\nflowchart LR\n A-->B\n```")
+        self.assertNotIn('class="mermaid"', directive)
+
+    def test_callouts_and_collapsed_answers(self):
+        out = render_markdown("> [!WARNING] Careful.\n\n> [!ANSWER] It blocks.")
+        self.assertIn('class="callout callout-warning"', out)
+        self.assertIn("<details", out)
+
+
+@override_settings(SKILLFORGE_AI_ENGINE="fake")
+class LessonTests(TestCase):
+    def setUp(self):
+        FakeEngine.reset()
+        self.profile, self.path = learner_with_path(self)
+        self.step = self.path.steps.get(key="goroutines")
+
+    def test_lesson_is_generated_on_demand_and_persisted(self):
+        self.assertEqual(self.client.get(reverse("study", args=[self.step.pk])).status_code, 200)
+        self.assertFalse(Lesson.objects.exists())
+        FakeEngine.script(lesson_payload())
+        self.client.post(reverse("lesson_generate", args=[self.step.pk]))
+        lesson = Lesson.objects.get()
+        self.assertEqual(lesson.prompt_version, "1")
+        # Context slice: earlier steps listed as taught, later ones only named.
+        sent = FakeEngine.calls[-1]["input"]
+        self.assertIn("Go Basics: Objective of go-basics", sent)
+        self.assertContains(self.client.get(reverse("study", args=[self.step.pk])), "How do goroutines run")
+        self.step.refresh_from_db()
+        self.assertEqual(self.step.status, Step.Status.IN_PROGRESS)
+
+    def test_shallow_lesson_gets_one_corrective_retry(self):
+        FakeEngine.script({"central_question": "Q", "content_markdown": "Too short."}, lesson_payload())
+        self.client.post(reverse("lesson_generate", args=[self.step.pk]))
+        self.assertIn("too short", FakeEngine.calls[-1]["input"])
+        self.assertEqual(Lesson.objects.count(), 1)
+
+    def test_failure_keeps_previous_lesson(self):
+        FakeEngine.script(lesson_payload("Original"))
+        self.client.post(reverse("lesson_generate", args=[self.step.pk]))
+        FakeEngine.script(AIError(FailureKind.TIMEOUT), AIError(FailureKind.TIMEOUT))
+        response = self.client.post(reverse("lesson_generate", args=[self.step.pk]), {"focus": "simpler"}, follow=True)
+        self.assertContains(response, "The previous version is still here")
+        self.assertEqual(current_lesson(self.step).central_question, "Original")
+
+    def test_lesson_follows_an_equivalent_step_into_the_new_plan(self):
+        FakeEngine.script(lesson_payload("Kept"))
+        self.client.post(reverse("lesson_generate", args=[self.step.pk]))
+        FakeEngine.script(path_proposal())
+        self.client.post(reverse("path_propose"), {"mode": "ai"})
+        paths.apply_proposal(PathProposal.objects.latest("created_at"))
+        new_step = self.profile.paths.get(is_active=True).steps.get(key="goroutines")
+        self.assertEqual(current_lesson(new_step).central_question, "Kept")
+
+    def test_other_users_cannot_open_my_study_page(self):
+        other, _ = learner_with_path(self, "bo")
+        self.assertEqual(self.client.get(reverse("study", args=[self.step.pk])).status_code, 404)

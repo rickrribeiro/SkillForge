@@ -409,7 +409,8 @@ def apply_proposal(proposal: PathProposal) -> LearningPath:
                 practice=s.practice,
                 completion_criteria=s.completion_criteria,
                 effort_hours=Decimal(str(s.effort_hours)),
-                carried_from=previous,
+                # Only an equivalent step inherits history (progress, lessons, evidence).
+                carried_from=previous if decision["change"] == "kept" else None,
             )
             if decision["change"] == "kept" and previous:
                 step.status = previous.status

@@ -247,6 +247,7 @@ def run_task(
     user=None,
     validate: Callable[[T], None] | None = None,
     max_attempts: int | None = None,
+    timeout: float | None = None,
 ) -> T:
     """Run one AI task with bounded retries and record it.
 
@@ -272,7 +273,7 @@ def run_task(
                     instructions=instructions,
                     input=prompt_input,
                     schema=schema,
-                    timeout=settings.SKILLFORGE_AI_TIMEOUT_SECONDS,
+                    timeout=timeout or settings.SKILLFORGE_AI_TIMEOUT_SECONDS,
                 )
                 if validate:
                     validate(result)

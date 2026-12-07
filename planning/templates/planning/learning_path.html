@@ -58,6 +58,7 @@
             {% if next_step.status == "todo" %}
             <form method="post" action="{% url 'step_status' next_step.pk %}">{% csrf_token %}<input type="hidden" name="status" value="in_progress"><button class="btn-outline">Start</button></form>
             {% endif %}
+            <a href="{% url 'study' next_step.pk %}" class="btn-accent">Study →</a>
 
           </div>
         </div>

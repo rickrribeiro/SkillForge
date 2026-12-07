@@ -163,6 +163,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D11. Masterclasses on demand: one Markdown field, a fixed pedagogical arc, sliced context, restricted rendering
+
+- **When:** day 4
+- **Area:** agent setup, pedagogy, security
+- **Context:** lessons are the core of learning in the product; they must teach (motivation, model, mechanism, failures, trade-offs), not summarize, and AI-written content must be safe to render.
+- **Options considered:** a structured lesson schema with many fields (sections, examples, quiz items); a minimal envelope with the whole lesson in Markdown. Pre-generating all lessons vs on demand. Sending previous lessons as context vs a slice of the plan.
+- **Choice:** `{central_question, content_markdown}` generated when the learner opens a step and asks for it, persisted with version history and "explain differently" regeneration. The Lesson Author gets the learner summary, the step, transfer notes for its skills, earlier steps as "already taught", later steps by title only, and reported difficulties. Code checks depth (length, sections, code, answer callouts) and gives one corrective retry. Rendering: Markdown + Pygments, raw HTML stripped by nh3, Mermaid limited to five diagram types without directives/links/styles and run in strict mode, callouts and collapsed answers.
+- **Why:** in the previous project's evaluations, lessons squeezed into many JSON fields came out short and shallow, while a minimal JSON envelope around Markdown did not degrade quality; scoping lessons with direct prerequisites and later topics kept them from re-teaching or jumping ahead. On-demand generation avoids paying for lessons never read. Trade-off: the learner waits 1–3 minutes per lesson.
+- **Agent's role:** the agent wrote the prompt from scratch for this project, the context slicing, the renderer and its security tests; I set the pedagogical bar in the brief.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

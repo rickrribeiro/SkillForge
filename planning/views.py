@@ -56,7 +56,7 @@ def _next_action(profile, analysis, path, proposal, step) -> dict:
         return {"label": "Build your learning path", "url": reverse("learning_path"),
                 "why": "Turn the gaps into an ordered plan with estimates."}
     if step:
-        return {"label": step.title, "url": reverse("learning_path") + f"#step-{step.key}",
+        return {"label": step.title, "url": reverse("study", args=[step.pk]),
                 "why": step.objective, "step": step}
     return {"label": "Review your learning state", "url": reverse("learning_path"),
             "why": "All steps are done. Completion is not mastery: keep practising."}

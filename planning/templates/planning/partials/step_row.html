@@ -41,6 +41,7 @@
           <button class="btn-outline btn-sm">Add difficulty</button>
         </form>
         <form method="post" action="{% url 'step_status' step.pk %}" class="flex gap-1">{% csrf_token %}
+          <a href="{% url 'study' step.pk %}" class="btn-outline btn-sm">Study</a>
           {% if step.status != 'done' %}<button name="status" value="done" class="btn-primary btn-sm">Mark done</button>{% endif %}
           {% if step.status == 'todo' %}<button name="status" value="in_progress" class="btn-outline btn-sm">Start</button>{% endif %}
           {% if step.status != 'todo' %}<button name="status" value="todo" class="btn-ghost btn-sm">Reset</button>{% endif %}

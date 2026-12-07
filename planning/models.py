@@ -175,6 +175,14 @@ class Step(models.Model):
     def is_done(self) -> bool:
         return self.status == self.Status.DONE
 
+    def lineage(self) -> list["Step"]:
+        """This step and its equivalent predecessors in earlier plan versions."""
+        chain, step = [], self
+        while step is not None and len(chain) < 50:
+            chain.append(step)
+            step = step.carried_from
+        return chain
+
 
 class StepNote(models.Model):
     """Difficulties and notes recorded by the learner. Kept when the plan changes."""
