@@ -35,45 +35,25 @@ The first command should list the commits for that decision. The second should s
 
 | | |
 |---|---|
-| Stack you built in | |
-| Interface (API, CLI, UI, other) | |
-| Coding agent(s) and model(s) | |
-| LLM used in the agent feature | |
-| Extensions built, if any | |
+| Stack you built in | Python (Django 6, SQLite, HTMX, Tailwind CSS, Pydantic) |
+| Interface (API, CLI, UI, other) | Web UI (server-rendered Django + HTMX) |
+| Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5 |
+| LLM used in the agent feature | OpenAI models via Sign in with ChatGPT (user's ChatGPT plan) |
+| Extensions built, if any | _in progress_ |
 
 ## Decisions
 
-Copy the block below once per decision.
+### D1. One Django monolith with server-rendered templates, HTMX and SQLite
 
-### D1. Title of the decision
-
-- **When:** day 1, 2, 3, 4 or 5
-- **Area:** for example architecture, data, testing, tooling, interface, agent setup
-- **Context:** what problem or question you faced
-- **Options considered:** the alternatives you weighed, at least two
-- **Choice:** what you went with
-- **Why:** the reasons, including trade-offs you accepted
-- **Agent's role:** what you asked your coding agent to do here, and where you steered, corrected or overruled it
-- **Commits:** short hashes of the commits tagged `Decision: D1`, filled in as you go
-- **Looking back:** would you decide the same way? What would you change with more time?
-
----
-
-### Example
-
-*Delete this example before you submit.*
-
-### D1. Use one shared formatter config instead of editor defaults
-
-- **When:** day 1
-- **Area:** tooling
-- **Context:** files written by the agent and by me were formatted differently, which made diffs noisy.
-- **Options considered:** rely on editor defaults; add a formatter with a config file in the repo.
-- **Choice:** a formatter with a config file, run before every commit.
-- **Why:** clean diffs make the agent's changes easier to review. Trade-off: one extra setup step.
-- **Agent's role:** I asked the agent to add the config and reformat the repo, then checked that only whitespace changed.
-- **Commits:** `a1b2c3d`, `e4f5a6b`
-- **Looking back:** same choice. I'd set it up before the first commit next time.
+- **When:** Dec 7
+- **Area:** architecture
+- **Context:** five capabilities plus learning extensions must work end to end through a UI before the deadline, built solo in Python, a non-home stack (home: TypeScript/Node.js).
+- **Options considered:** Django vs FastAPI + a separate frontend; server templates + HTMX vs a React SPA; SQLite vs PostgreSQL; a modular monolith vs separate services.
+- **Choice:** one Django project split into domain apps (`catalog`, `profiles`, `planning`, `ai`, `learning`), Django templates + HTMX for partial updates, SQLite, `uv` for dependencies.
+- **Why:** Django gives ORM, migrations, forms, auth, CSRF and admin out of the box, so time goes to the product instead of plumbing. HTMX keeps one codebase and one language. SQLite makes `git clone` + `migrate` enough for judges. Trade-off: no concurrent writers at scale and less client-side interactivity, which a local learning app does not need.
+- **Agent's role:** the brief I gave the agent preferred this stack and excluded microservices, queues and an SPA; the agent checked it against the official rules and the deadline, scaffolded the project and wrote `AGENTS.md`.
+- **Commits:** _pending_
+- **Looking back:** _pending_
 
 ## Anything else
 

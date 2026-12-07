@@ -1,0 +1,14 @@
+[project]
+name = "skillforge"
+version = "0.1.0"
+description = "AI-powered learning platform that turns your existing skills and career goals into an adaptive learning journey."
+requires-python = ">=3.13"
+dependencies = [
+    "django>=6.1.4",
+    "httpx>=0.29.0",
+    "markdown>=3.11.4",
+    "nh3>=0.3.8",
+    "openai>=3.65.0",
+    "pydantic>=2.14.4",
+    "pygments>=2.21.0",
+]

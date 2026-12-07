@@ -1,0 +1,23 @@
+# Runtime state: database, secret key, OAuth credentials
+var/
+*.sqlite3
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Raw agent session logs: only sanitized copies under agent-logs/ are committed
+.claude/projects/
+raw-logs/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+node_modules/
