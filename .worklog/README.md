@@ -166,6 +166,14 @@ Decisions that shaped SkillForge, each traceable to its commits through a `Decis
 - **Why:** scheduling must be predictable and testable, which a model is not; SM-2 is well understood and fits in 40 lines. Trade-off: no per-learner tuning of the algorithm.
 - **Agent's role:** the agent implemented the scheduler with table-style tests and the review flow, and kept cards isolated per goal.
 - **Looking back:** _pending_
+### D20. Curriculum scope comes from the knowledge the goal needs, not from count targets or available time
+- **When:** day 5 · **Area:** agent setup, pedagogy · **Commits:** _pending_
+- **Context:** an independent review of the real run (Node.js → Go persona) scored the gap analysis 72/100 and the plan 76/100, mainly for compressed coverage. The prompts asked for "6–14 skills", "2–5 modules" and "6–14 steps", and the interviewer equated *focused* with little time.
+- **Options considered:** raise the numbers; add a hierarchical curriculum model (goal → competencies → units) as in my previous project; remove the targets and state how scope, depth and availability differ.
+- **Choice:** gap analysis v3, planner v3 and interview v3 drop every count target. Scope = what the goal needs; depth = granularity; availability only changes the computed duration. A first milestone orders the plan but never ends it; a stated deadline yields a full plan with the trade-off written in its overview. Gap and planner calls get a 300 s timeout because longer plans take longer to write.
+- **Why:** any new number would be another arbitrary cap. The cheapest test is whether the existing flat planner covers a broad goal once the caps are gone; a hierarchy stays the next step only if it does not. Trade-off: plan length is now the model's judgement, bounded only by the per-step (0.5–40 h) and total (400 h) checks.
+- **Agent's role:** the review that found the caps and set the constraints was mine (with ChatGPT); the agent located the instructions, rewrote them without new numbers, found the 120 s timeout as a technical limit, and ran the targeted validation.
+- **Looking back:** _pending_
 
 ## Anything else
 

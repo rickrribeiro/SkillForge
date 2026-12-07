@@ -163,6 +163,7 @@ def analyze_with_ai(goal: LearningGoal) -> GapAnalysis:
     proposal = run_task(
         "gap_analysis",
         input=build_gap_input(goal),
+        timeout=300,
         schema=GapProposal,
         user=goal.user,
         validate=lambda p: validate_gap_proposal(p, goal),

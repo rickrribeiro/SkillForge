@@ -294,6 +294,7 @@ def propose_with_ai(goal: LearningGoal, reason: str = "") -> PathProposal:
     proposal = run_task(
         "learning_path",
         input=build_path_input(goal, analysis, base, reason),
+        timeout=300,
         schema=PathProposalSchema,
         user=goal.user,
         validate=lambda p: validate_path_proposal(p, analysis),
