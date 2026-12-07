@@ -212,12 +212,23 @@ def match_input(job: JobOpportunity) -> str:
               "## Declared skills (ref | name | level | years) — self-reported, not demonstrated"]
     lines += [f"{d.skill.key} | {d.skill.name} | {d.get_level_display()} | {d.years or '?'}"
               for d in profile.skills.select_related("skill")] or ["(none)"]
+    goal_skills = linked_goal_skills(job)
+    lines += ["", "## Skills the linked learning goal trains (ref | name)"]
+    lines += [f"{s.key} | {s.name}" for s in goal_skills] or ["(no linked goal, or its gap analysis has not run)"]
     return "\n".join(lines)
+
+
+def linked_goal_skills(job: JobOpportunity) -> list[Skill]:
+    from planning.models import GapAnalysis
+
+    analysis = GapAnalysis.objects.filter(goal=job.goal, is_current=True).first() if job.goal_id else None
+    return [r.skill for r in analysis.required.select_related("skill")] if analysis else []
 
 
 def validate_match(job: JobOpportunity):
     reqs = {r.pk: r for r in confirmed(job)}
     declared = {d.skill.key: d.skill_id for d in job.profile.skills.select_related("skill")}
+    goal_refs = {s.key for s in linked_goal_skills(job)}
 
     def validate(result: JobMatch) -> None:
         problems = []
@@ -239,6 +250,9 @@ def validate_match(job: JobOpportunity):
             for ref in m.transfer_from:
                 if ref not in declared:
                     problems.append(f"Requirement {m.id}: {ref} is not a declared skill ref.")
+            for ref in m.covered_by:
+                if ref not in goal_refs:
+                    problems.append(f"Requirement {m.id}: covered_by {ref} is not a skill of the linked goal.")
         if problems:
             raise ValidationFailed(problems)
 
@@ -252,9 +266,11 @@ def match(job: JobOpportunity, user) -> JobOpportunity:
     reqs = {r.pk: r for r in confirmed(job)}
     names = {d.skill.key: d.skill.name for d in job.profile.skills.select_related("skill")}
     evidence = exercise_evidence(job.profile, {r.skill_id for r in reqs.values() if r.skill_id})
+    goal_skills = {s.key: s for s in linked_goal_skills(job)}
     with transaction.atomic():
         for m in result.requirements:
             req = reqs[m.id]
+            req.related_skills.set([goal_skills[ref] for ref in m.covered_by if ref in goal_skills])
             req.match, req.match_basis, req.to_confirm = m.status, m.basis, m.to_confirm
             req.transfer_from = ", ".join(names[r] for r in m.transfer_from if r in names)[:200]
             if req.skill_id in evidence:

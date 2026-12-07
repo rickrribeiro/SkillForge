@@ -117,7 +117,7 @@ class JobTests(TestCase):
         reqs = list(jobs.confirmed(job))
         return {"summary": "Strong SQL, Go is new.", "preparation": ["Build one Go endpoint."],
                 "requirements": [{"id": r.pk, "status": statuses.get(r.text, "missing"), "basis": "profile",
-                                  "transfer_from": [], "to_confirm": ""} for r in reqs]}
+                                  "transfer_from": [], "to_confirm": "", "covered_by": []} for r in reqs]}
 
     def test_match_never_accepts_declared_without_a_declaration_and_adds_evidence_by_code(self):
         job = self.confirmed_job()
@@ -288,6 +288,29 @@ class InterviewTests(TestCase):
         row = {r.name: r for r in readiness.compute(self.goal)["rows"]}["Go concurrency"]
         self.assertEqual(row.category, "discussed")
         self.assertIn("interview shows reasoning", row.missing)
+
+    def test_match_links_requirements_to_goal_competencies_and_readiness_uses_them(self):
+        FakeEngine.script(extraction())
+        self.client.post(reverse("career_job_new"), {"label": "Go role", "description": JD})
+        job = JobOpportunity.objects.get()
+        jobs.save_review(job, self.goal.user, {}, [], confirm=True)
+        jobs.link_goal(job, self.goal)
+
+        def payload(covered):
+            return {"summary": "s", "preparation": [], "requirements": [
+                {"id": r.pk, "status": "missing", "basis": "b", "transfer_from": [], "to_confirm": "",
+                 "covered_by": covered if r.text == "Go in production" else []} for r in jobs.confirmed(job)]}
+
+        FakeEngine.script(payload(["x-not-in-goal"]), payload([self.golang.key, self.conc.key]))
+        jobs.match(job, self.goal.user)
+        self.assertIn("covered_by x-not-in-goal is not a skill of the linked goal", FakeEngine.calls[-1]["input"])
+        self.assertIn(self.conc.key, FakeEngine.calls[-1]["input"])  # goal skills are listed for the match
+        session = self.interviewed()
+        self.answer(session, "", self.assessed(recommendations=[]), action="assess")
+        row = {r.name: r for r in readiness.compute(self.goal)["rows"]}["Go in production"]
+        self.assertEqual([s.name for s in row.via], ["Go concurrency"])
+        self.assertEqual((row.category, row.interview["level"]), ("develop", "developing"))
+        self.assertEqual(row.exercise, "")
 
     def test_reassess_suggestion_leads_to_a_new_interview_and_accepting_changes_no_evidence(self):
         session = self.interviewed()

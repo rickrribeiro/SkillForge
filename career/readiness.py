@@ -35,6 +35,8 @@ class Row:
     interview: dict | None = None  # {"level", "coverage", "session", "gaps"}
     difficulties: list[str] = field(default_factory=list)
     steps: list = field(default_factory=list)
+    via: list = field(default_factory=list)  # goal competencies that train a job requirement
+    unpractised: list[str] = field(default_factory=list)  # of those, the ones without exercise evidence
     category: str = "not_assessed"
     missing: str = ""
     action: tuple[str, str] | None = None  # (label, url)
@@ -57,8 +59,10 @@ def _interview_results(goal) -> dict[str, dict]:
 
 def _classify(row: Row) -> None:
     level = (row.interview or {}).get("level")
-    if row.exercise:
+    if row.exercise and not row.unpractised:
         row.category = "demonstrated"
+    elif row.exercise:
+        row.category = "develop"  # part of what the requirement needs was practised, not all
     elif row.difficulties or level in ("insufficient", "developing"):
         row.category = "develop"
     elif level == "solid":
@@ -66,8 +70,10 @@ def _classify(row: Row) -> None:
     elif row.declared:
         row.category = "declared"
     missing = {
-        "demonstrated": "" if row.exercise_stage == "autonomy" else "No unaided application yet.",
-        "develop": "A correct exercise answer after the difficulty.",
+        "demonstrated": "Exercise evidence on: " + ", ".join(row.unpractised) + "." if row.unpractised
+        else "" if row.exercise_stage == "autonomy" else "No unaided application yet.",
+        "develop": "A correct exercise answer after the difficulty."
+        if not row.unpractised else "Exercise evidence on: " + ", ".join(row.unpractised) + ".",
         "discussed": "Practical evidence: an interview shows reasoning, not implementation.",
         "declared": "Any assessed evidence: a declaration is self-reported.",
         "not_assessed": "Any evidence: not studied, practised or discussed yet.",
@@ -105,27 +111,43 @@ def compute(goal) -> dict:
             if not r.is_skill:
                 other.append(r)
                 continue
-            rows.append(Row(name=r.text, requirement=r, skill=r.skill, required=r.kind == JobRequirement.Kind.REQUIRED))
+            rows.append(Row(name=r.text, requirement=r, skill=r.skill, required=r.kind == JobRequirement.Kind.REQUIRED,
+                            via=[s for s in r.related_skills.all() if s.pk in by_skill and s.pk != r.skill_id]))
     else:
         for s in states:
             rows.append(Row(name=s.skill.name, skill=s.skill, required=s.required.importance == "core"))
 
-    cross_goal = exercise_evidence(goal.profile, {r.skill.pk for r in rows if r.skill})
+    cross_goal = exercise_evidence(goal.profile, {s.pk for r in rows for s in [r.skill, *r.via] if s})
     for row in rows:
         if not row.skill:
             _classify(row)
             continue
         if d := declared.get(row.skill.pk):
             row.declared = f"Declared {d.get_level_display().lower()} (self-reported)."
-        if st := by_skill.get(row.skill.pk):
-            row.steps = st.steps
-            row.difficulties = list(st.difficulties)
-            stage = st.stage
-            if stage in PRACTICAL:
-                row.exercise_stage, row.exercise = stage, st.evidence[stage]
-        if not row.exercise and row.skill.pk in cross_goal:
-            row.exercise_stage, row.exercise = "understanding", cross_goal[row.skill.pk]
-        row.interview = interviews.get(row.skill.name.lower())
+        # A job requirement is trained by its own skill and by the goal competencies the match linked
+        # to it; it counts as demonstrated only when every one of them has exercise evidence.
+        sources = [row.skill] + row.via if row.via else [row.skill]
+        found = []
+        for skill in sources:
+            evidence = ""
+            if st := by_skill.get(skill.pk):
+                row.steps += [s for s in st.steps if s not in row.steps]
+                row.difficulties += list(st.difficulties)
+                if st.stage in PRACTICAL:
+                    evidence = st.evidence[st.stage]
+                    row.exercise_stage = st.stage if not row.exercise_stage else min(
+                        row.exercise_stage, st.stage, key=PRACTICAL.index)
+            if not evidence and skill.pk in cross_goal:
+                evidence, row.exercise_stage = cross_goal[skill.pk], row.exercise_stage or "understanding"
+            if evidence:
+                found.append(evidence)
+            elif row.via and skill is not row.skill:
+                row.unpractised.append(skill.name)
+        row.exercise = " · ".join(found)
+        results = [interviews[s.name.lower()] for s in sources if s.name.lower() in interviews]
+        if results:  # the weakest interview result speaks for the requirement
+            row.interview = min(results, key=lambda c: ["insufficient", "developing", "solid"].index(c["level"])
+                                if c["level"] in ("insufficient", "developing", "solid") else 3)
         _classify(row)
         _action(row, goal)
 

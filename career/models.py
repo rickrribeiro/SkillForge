@@ -74,6 +74,8 @@ class JobRequirement(models.Model):
     evidence = models.TextField(blank=True, help_text="Exact quote from the description; empty when inferred.")
     note = models.TextField(blank=True, help_text="Why it was inferred, or what is ambiguous.")
     skill = models.ForeignKey(Skill, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # Competencies of the linked goal that train this requirement (set by the match, checked by code).
+    related_skills = models.ManyToManyField(Skill, blank=True, related_name="+")
     included = models.BooleanField(default=True)
     edited_by_learner = models.BooleanField(default=False)
     match = models.CharField(max_length=14, choices=Match, blank=True)
