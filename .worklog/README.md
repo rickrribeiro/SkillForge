@@ -235,6 +235,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** _pending_
 - **Looking back:** _pending_
 
+### D17. Slow AI work runs once per target, guarded by a database row, with honest progress feedback
+
+- **When:** day 5
+- **Area:** reliability, interface
+- **Context:** lessons take 140–160 s on the real model. The button was disabled only on the page that submitted it, so a reload, the back button or a second tab started a duplicate generation; a repeated interview answer raised a server error.
+- **Options considered:** a task queue (Celery/RQ with Redis) and polling; an in-process lock; a unique row per running job in the existing database.
+- **Choice:** `InFlight(key unique)` rows (`lesson:<step>`, `gap:<goal>`, `assess:<exercise>`...) taken in a savepoint around each AI call and released in `finally`; rows older than 10 minutes count as abandoned. A refused request says what is already running. Pages for a running job show a status banner and refresh themselves; the submit button shows elapsed seconds. Adaptation decisions use a conditional update so they cannot be applied twice.
+- **Why:** it works across processes with no new infrastructure and keeps the request-per-generation model already in place. Trade-off: the request still blocks a worker thread for the duration, which is fine for a single-user local app but not for scale.
+- **Agent's role:** I asked for clear feedback, duplicate protection and no new infrastructure. The agent audited the flows, found the interview error, and wrote tests for refusal, release after failure and idempotent decisions.
+- **Commits:** _pending_
+- **Looking back:** _pending_
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
