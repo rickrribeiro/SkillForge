@@ -48,3 +48,20 @@ class PathProposalSchema(BaseModel):
     title: str
     overview: str
     modules: list[ProposedModule]
+
+
+# Hierarchical planning composes into the same shape; the direct planner's contract is unchanged.
+class ComposedStep(ProposedStep):
+    kind: Literal["foundation", "workshop", "project", "assessment", "review"]
+    central_question: str = ""
+    autonomy: str = ""
+    deliverables: list[str] = []
+    phase: str = ""
+
+
+class ComposedModule(ProposedModule):
+    steps: list[ComposedStep]
+
+
+class ComposedPath(PathProposalSchema):
+    modules: list[ComposedModule]

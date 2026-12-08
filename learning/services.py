@@ -80,6 +80,15 @@ def step_block(step: Step) -> str:
         f"Expected outcome: {step.outcome}",
         "Completion criteria: " + "; ".join(step.completion_criteria),
         f"Estimated effort: {step.effort_hours} h",
+    ]
+    # Steps designed by hierarchical planning carry their bounded question and, for workshops, the hand-in.
+    if step.central_question:
+        lines.append(f"Central question set by the curriculum: {step.central_question}")
+    if step.autonomy:
+        lines.append(f"Autonomy expected: {step.get_autonomy_display()}")
+    if step.deliverables:
+        lines.append("Deliverables: " + "; ".join(step.deliverables))
+    lines += [
         "",
         "## Skills taught here",
     ]

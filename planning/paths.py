@@ -26,7 +26,7 @@ from planning.models import (
     Source,
     Step,
 )
-from planning.schemas import PathProposalSchema
+from planning.schemas import ComposedPath, PathProposalSchema
 from profiles.models import LearningGoal
 
 MIN_STEP_HOURS, MAX_STEP_HOURS = 0.5, 40
@@ -138,6 +138,9 @@ def build_path_input(goal: LearningGoal, analysis: GapAnalysis, base: LearningPa
     from career.jobs import requirements_block  # a goal may prepare for a job opportunity
 
     lines += requirements_block(goal)
+    from curriculum.diagnostic import diagnostic_block  # confirmed diagnostic: observed reasoning, not mastery
+
+    lines += diagnostic_block(goal)
     lines += ["", "## Required skills (ref | name | status | importance | rationale | transfer | prerequisites)"]
     lines += _required_lines(analysis)
     if base:
@@ -158,7 +161,8 @@ def build_path_input(goal: LearningGoal, analysis: GapAnalysis, base: LearningPa
 # --- validation ------------------------------------------------------------------
 
 
-def validate_path_proposal(proposal: PathProposalSchema, analysis: GapAnalysis, min_steps: int = 3) -> None:
+def validate_path_proposal(proposal: PathProposalSchema, analysis: GapAnalysis, min_steps: int = 3,
+                           max_total_hours: float = MAX_TOTAL_HOURS) -> None:
     required = {r.skill.key: r for r in analysis.required.select_related("skill")}
     problems: list[str] = []
     steps = [s for m in proposal.modules for s in m.steps]
@@ -201,7 +205,7 @@ def validate_path_proposal(proposal: PathProposalSchema, analysis: GapAnalysis, 
     taught_before: set[str] = set()
     known = {k for k, r in required.items() if not r.needs_learning}
     for s in steps:
-        if s.kind in ("workshop", "project", "review"):
+        if s.kind in ("workshop", "project", "review", "assessment"):
             new = [ref for ref in s.skills if ref in required and ref not in taught_before | known]
             if new:
                 problems.append(
@@ -213,8 +217,8 @@ def validate_path_proposal(proposal: PathProposalSchema, analysis: GapAnalysis, 
     for key, r in required.items():
         if r.needs_learning and r.importance == RequiredSkill.Importance.CORE and key not in taught:
             problems.append(f"Core skill {key} ({r.skill.name}) is not covered by any step.")
-    if sum(s.effort_hours for s in steps) > MAX_TOTAL_HOURS:
-        problems.append(f"Total effort exceeds {MAX_TOTAL_HOURS} h; scope the plan to the goal.")
+    if sum(s.effort_hours for s in steps) > max_total_hours:
+        problems.append(f"Total effort exceeds {max_total_hours} h; scope the plan to the goal.")
     if problems:
         raise ValidationFailed(problems)
 
@@ -376,7 +380,7 @@ def apply_proposal(proposal: PathProposal) -> LearningPath:
     base = active_path(goal)
     if base and proposal.base_path_id != base.pk:
         raise ValueError("The plan changed since this proposal was made. Generate a new one.")
-    schema = PathProposalSchema.model_validate(proposal.payload)
+    schema = (ComposedPath if proposal.curriculum_map_id else PathProposalSchema).model_validate(proposal.payload)
     old_steps = {s.key: s for s in base.steps.all()} if base else {}
     decisions = {i["key"]: i for i in proposal.diff["steps"]}
     skills = {r.skill.key: r.skill for r in proposal.analysis.required.select_related("skill")}
@@ -415,6 +419,9 @@ def apply_proposal(proposal: PathProposal) -> LearningPath:
                 outcome=s.outcome,
                 practice=s.practice,
                 completion_criteria=s.completion_criteria,
+                central_question=getattr(s, "central_question", ""),
+                autonomy=getattr(s, "autonomy", ""),
+                deliverables=getattr(s, "deliverables", []),
                 effort_hours=Decimal(str(s.effort_hours)),
                 # Only an equivalent step inherits history (progress, lessons, evidence).
                 carried_from=previous if decision["change"] == "kept" else None,
