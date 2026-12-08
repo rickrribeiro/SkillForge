@@ -11,10 +11,12 @@
           <span class="tag-neutral">{{ step.get_kind_display|lower }}</span>
           {% if step.status == 'in_progress' %}<span class="tag-prereq">in progress</span>{% endif %}
           {% if step.needs_recheck %}<span class="tag-transfer" title="You finished an earlier version of this step, but its objective changed.">needs re-check</span>{% endif %}
+          {% if step.attempts %}{% with a=step.attempts.0 %}<span class="{% if a.verdict == 'correct' %}tag-known{% elif a.verdict == 'gap' %}tag-gap{% else %}tag-transfer{% endif %}" title="Latest assessed answer ({{ a.get_condition_display|lower }})">{{ a.get_verdict_display|lower }}</span>{% endwith %}{% endif %}
+          {% if step.waiting %}<span class="tag-ai" title="An evidence-based suggestion is waiting for your decision">suggestion waiting</span>{% endif %}
           {% if step.carried_from and step.status == 'done' %}<span class="tag-neutral" title="Progress carried over from plan v{{ step.carried_from.path.version }}">kept from v{{ step.carried_from.path.version }}</span>{% endif %}
         </span>
         <span class="mt-0.5 block text-sm text-zinc-600">{{ step.objective }}</span>
-        <span class="mt-1 flex flex-wrap gap-1">{% for s in step.skills.all %}<span class="tag-neutral">{{ s.name }}</span>{% endfor %}</span>
+        <span class="mt-1 flex flex-wrap gap-1">{% for name, st in step.skill_tags %}<span class="{% if st == 'gap' %}tag-gap{% elif st == 'transferable' %}tag-transfer{% elif st == 'known' %}tag-known{% else %}tag-neutral{% endif %}" title="{% if st == 'gap' %}Gap: new for you{% elif st == 'transferable' %}Bridge: part of your experience transfers{% elif st == 'known' %}Already covered by your profile{% endif %}">{{ name }}</span>{% endfor %}</span>
       </span>
       <span class="shrink-0 text-right font-mono text-xs text-stone-500">{{ step.effort_hours|floatformat:"-1" }} h</span>
     </summary>
@@ -28,6 +30,15 @@
           <ul class="mt-1 list-disc space-y-0.5 pl-4 text-zinc-700">{% for c in step.completion_criteria %}<li>{{ c }}</li>{% endfor %}</ul>
         </div>
       </div>
+      {% if step.attempts or step.waiting %}
+      <div>
+        <p class="eyebrow">Evidence on this step</p>
+        <ul class="mt-1 space-y-1 text-zinc-700">
+          {% for a in step.attempts %}<li>“{{ a.exercise.title }}”: <span class="font-medium">{{ a.get_verdict_display|lower }}</span> · {{ a.get_condition_display|lower }} · {{ a.created_at|date:"M j" }}{% if a.counts_as_independent_evidence %} · <span class="text-emerald-700">counts as independent evidence</span>{% endif %}</li>{% endfor %}
+          {% if step.waiting %}<li><span class="tag-ai">suggestion waiting</span> {{ step.waiting.get_kind_display }} for “{{ step.waiting.difficulty }}”, from {% if step.waiting.interview_id %}a technical interview{% else %}an exercise answer{% endif %}. <a class="underline" href="{% url 'practice' step.pk %}">Review it</a></li>{% endif %}
+        </ul>
+      </div>
+      {% endif %}
       {% if step.prerequisites.all %}<p class="text-xs text-stone-500">Requires: {% for p in step.prerequisites.all %}<a href="#step-{{ p.key }}" class="tag-prereq">{{ p.title }}</a> {% endfor %}</p>{% endif %}
       {% if step.notes.all %}
       <div>

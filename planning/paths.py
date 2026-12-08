@@ -258,8 +258,11 @@ def diff_against(base: LearningPath | None, proposal: PathProposalSchema) -> dic
                 if same_text or (s.same_meaning_as_current and same_skills):
                     entry["change"] = "kept"
                     entry["progress"] = previous.status
-                    if previous.order != len(items) or previous.title != s.title:
-                        entry["note"] = "moved or renamed, progress kept"
+                    # Only news worth reading: a rename, or a step with progress that moved.
+                    if previous.title != s.title:
+                        entry["note"] = "renamed, progress kept"
+                    elif previous.order != len(items) and previous.status != Step.Status.TODO:
+                        entry["note"] = "moved, progress kept"
                 else:
                     entry["change"] = "changed"
                     entry["progress"] = "todo"

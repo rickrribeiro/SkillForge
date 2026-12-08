@@ -65,3 +65,40 @@ def next_action(goal, analysis, path, proposal, step) -> dict:
                 "why": step.objective, "step": step}
     return {"label": "Review your learning state", "url": reverse("learning_state", args=[goal.pk]),
             "why": "All steps are done. Completion is not mastery: keep practising."}
+
+
+# --- evidence on the plan (read-only; nothing here assesses or promotes anything) -----------
+
+
+def pending_suggestions(path: LearningPath | None):
+    """Evidence-based suggestions still waiting for the learner's decision, newest first."""
+    from learning.models import Adaptation
+
+    if not path:
+        return []
+    return list(Adaptation.objects.filter(step__path=path, status=Adaptation.Status.PROPOSED)
+                .select_related("step", "attempt__exercise", "interview").order_by("-created_at"))
+
+
+def annotate_evidence(path: LearningPath, steps: list[Step]) -> None:
+    """Attach to each step what the plan's explanation needs, from data that already exists:
+
+    - ``skill_tags``: (name, status) with the status the gap analysis gave each skill (gap, transferable, known);
+    - ``attempts``: assessed exercise answers on this step or its equivalent earlier versions;
+    - ``waiting``: the evidence-based suggestion awaiting a decision, if any.
+    """
+    from learning.models import Attempt
+
+    status = {r.skill_id: r.status for r in path.analysis.required.all()} if path.analysis_id else {}
+    waiting = {}
+    for a in pending_suggestions(path):
+        waiting.setdefault(a.step_id, a)
+    lineage = {s.pk: [x.pk for x in s.lineage()] for s in steps}
+    all_ids = {pk for chain in lineage.values() for pk in chain}
+    attempts: dict[int, list] = {}
+    for att in Attempt.objects.filter(exercise__step_id__in=all_ids).select_related("exercise").order_by("-created_at"):
+        attempts.setdefault(att.exercise.step_id, []).append(att)
+    for s in steps:
+        s.skill_tags = [(k.name, status.get(k.pk, "")) for k in s.skills.all()]
+        s.attempts = [a for pk in lineage[s.pk] for a in attempts.get(pk, [])][:3]
+        s.waiting = waiting.get(s.pk)

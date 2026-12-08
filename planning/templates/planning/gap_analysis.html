@@ -21,7 +21,7 @@
 {% if offer_fallback %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
   <div class="text-sm text-amber-900">
-    <p class="font-medium">The AI could not produce a valid analysis.</p>
+    <p class="font-medium">The AI analysis did not complete.</p>
     <p>You can continue with a deterministic analysis built only from the official skill graph and your profile. It will be labelled as fallback.</p>
   </div>
   <form method="post" action="{% url 'gap_run' goal.pk %}">{% csrf_token %}<button name="mode" value="graph" class="btn-primary">Use skill-graph fallback</button></form>

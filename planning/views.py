@@ -38,6 +38,7 @@ def dashboard(request):
                 step__path=summary.path, kind=StepNote.Kind.DIFFICULTY
             ).select_related("step")[:5] if summary.path else [],
             "others": [overview.summarize(g) for g in goals.exclude(pk=current.pk)[:4]],
+            "suggestions": overview.pending_suggestions(summary.path)[:3],
         }
     return render(request, "planning/dashboard.html", context)
 
@@ -191,7 +192,8 @@ def learning_path(request, goal):
         "in_flight": running(f"plan:{goal.pk}"),
     }
     if path:
-        steps = list(path.steps.prefetch_related("skills", "prerequisites", "notes"))
+        steps = list(path.steps.select_related("carried_from").prefetch_related("skills", "prerequisites", "notes"))
+        overview.annotate_evidence(path, steps)
         context |= {
             "modules": [
                 {"module": m, "steps": [s for s in steps if s.module_id == m.pk]}

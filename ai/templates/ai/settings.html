@@ -48,7 +48,7 @@
         <input type="checkbox" name="simulate_outage" class="mt-1" {% if form.instance.simulate_outage %}checked{% endif %}>
         <span>
           <span class="block text-sm font-medium text-amber-900">Simulate AI outage (demo switch)</span>
-          <span class="block text-xs text-amber-800">Every AI call fails immediately as if the service were down, without touching credentials. Use it to see fallbacks and that valid plans are never replaced.</span>
+          <span class="block text-xs text-amber-800">AI buttons stay enabled, but every AI call fails immediately as if the service were down, without touching credentials or calling a model. Use it to see the named error, the fallbacks, and that valid plans, progress and answers are never replaced; turn it off and retry to recover.</span>
         </span>
       </label>
       <div class="flex justify-end"><button class="btn-primary">Save</button></div>

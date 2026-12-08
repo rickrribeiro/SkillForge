@@ -248,9 +248,11 @@ def get_engine() -> Engine:
 
 
 def ai_available() -> bool:
-    """Cheap readiness check for the UI (no network)."""
-    if AISettings.load().simulate_outage:
-        return False
+    """Cheap readiness check for the UI (no network).
+
+    The outage switch does not disable AI buttons: a real outage is not known in advance, so the
+    action is attempted, run_task fails at once with a named error, and the normal recovery path runs.
+    """
     if settings.SKILLFORGE_AI_ENGINE == "fake":
         return True
     return siwc.current_connection() is not None and bool(AISettings.load().model)

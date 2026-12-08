@@ -1,6 +1,6 @@
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
   <div class="text-sm text-amber-900">
-    <p class="font-medium">The AI planner could not produce a valid plan.</p>
+    <p class="font-medium">The AI plan update did not complete.</p>
     <p>You can get a deterministic proposal built from your gap analysis and the skill graph. It is labelled fallback and you still review it before it applies.</p>
   </div>
   <form method="post" action="{% url 'path_propose' goal.pk %}">{% csrf_token %}<input type="hidden" name="reason" value="Fallback after AI failure"><button name="mode" value="graph" class="btn-primary">Propose fallback plan</button></form>

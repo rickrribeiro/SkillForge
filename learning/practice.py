@@ -198,7 +198,8 @@ def remedial_proposal(adaptation: Adaptation):
                     "key": key, "title": data["title"], "kind": "foundation", "objective": data["objective"],
                     "skills": [k.key for k in s.skills.all()],
                     "rationale": f"Added after {'a technical interview' if adaptation.interview_id else 'an exercise'} "
-                                 f"showed difficulty with {adaptation.difficulty}. {adaptation.rationale}",
+                                 f"showed difficulty with {adaptation.difficulty}."
+                                 + ("" if adaptation.rationale.strip() == data["objective"].strip() else f" {adaptation.rationale}"),
                     "prerequisites": [s.key], "effort_hours": data["effort_hours"],
                     "outcome": data["objective"], "practice": data["practice"],
                     "completion_criteria": data["completion_criteria"], "same_meaning_as_current": False,

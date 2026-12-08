@@ -8,8 +8,14 @@
     {% if proposal.source == "fallback" %}<span class="tag-fallback">FALLBACK · no AI</span>{% else %}<span class="tag-ai">AI · Learning Planner</span>{% endif %}
     {% if not proposal.is_open %}<span class="tag-neutral">{% if proposal.applied_at %}applied{% else %}discarded{% endif %}</span>{% endif %}
   </div>
-  <p class="mt-3 max-w-3xl text-sm leading-relaxed text-zinc-600">{{ schema.overview }}</p>
-  {% if proposal.reason %}<p class="mt-2 text-sm text-zinc-700"><span class="font-medium">Reason:</span> {{ proposal.reason }}</p>{% endif %}
+  {% if proposal.reason %}
+  <div class="mt-4 max-w-3xl rounded-md border border-violet-200 bg-violet-50/60 p-4">
+    <p class="eyebrow !text-violet-700">Why this change</p>
+    <p class="mt-1 text-sm font-medium text-ink">{{ proposal.reason }}</p>
+    {% if proposal.base_path %}<p class="mt-1 text-xs text-zinc-600">Nothing changes until you apply it. Below: what stays (with its progress), what changes, what is added and what is removed.</p>{% endif %}
+  </div>
+  {% endif %}
+  <details class="mt-3 max-w-3xl text-sm text-zinc-600"><summary class="cursor-pointer text-xs text-stone-500">Plan overview</summary><p class="mt-1 leading-relaxed">{{ schema.overview }}</p></details>
 </header>
 
 {% with c=proposal.diff.counts %}
