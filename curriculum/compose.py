@@ -39,6 +39,7 @@ def compose_payload(cmap: CurriculumMap) -> tuple[dict, dict]:
     phases_manifest = []
     for p in c["phases"]:
         exp = current_expansion(cmap, p["id"])
+        from_earlier = dict(last_step_for)  # received knowledge resolves to earlier phases only
         steps = []
         for s in exp.content["steps"]:
             if s["key"] in seen_keys:
@@ -47,7 +48,7 @@ def compose_payload(cmap: CurriculumMap) -> tuple[dict, dict]:
             prereqs = list(s["prerequisites"])
             for kid in s["knowledge"]:
                 if kid in p["receives"]:
-                    src = last_step_for.get(kid)
+                    src = from_earlier.get(kid)
                     if src is None:
                         problems.append(f"{s['key']} uses {kid}, received by {p['id']}, but no earlier step works on it.")
                     elif src not in prereqs:

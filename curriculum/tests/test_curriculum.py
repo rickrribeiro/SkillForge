@@ -129,6 +129,18 @@ class MapTests(TestCase):
         self.assertEqual({s.key for s in path.steps.get(key="p2-goroutines").prerequisites.all()}, {"p1-endpoint"})
         self.assertEqual(path.modules.count(), 3)
 
+    def test_received_knowledge_links_to_the_earlier_phase_never_to_a_sibling_step(self):
+        cmap = self.approved_map()
+        p3 = expansion("P3")
+        p3["steps"][0]["knowledge"] = ["K3", "K1"]
+        p3["steps"][1]["knowledge"] = ["K4", "K2", "K3", "K1"]
+        p3["steps"][1]["prerequisites"] = []  # so a sibling step could only enter through a wrong link
+        FakeEngine.script(expansion("P1"), expansion("P2"), p3)
+        self.client.post(reverse("curriculum_map_action", args=[cmap.pk]), {"action": "expand_all"})
+        links = compose.compose(cmap).manifest["cross_phase_links"]
+        self.assertTrue(all(l["step"][:2] != l["requires"][:2] for l in links), links)
+        self.assertNotIn("p3-handlers", {l["requires"] for l in links})
+
     def test_composition_refuses_missing_phases_and_untaught_knowledge(self):
         cmap = self.approved_map()
         FakeEngine.script(expansion("P1"))
