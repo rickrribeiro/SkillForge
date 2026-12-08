@@ -6,6 +6,16 @@ Built for the Proxify hackathon *Go beyond your stack* — **stack: Python** (Dj
 
 SkillForge does not just list topics. It maps your goal onto the official skill graph, separates what you already know from what only *looks* related, builds a plan whose steps have objectives, practice and verifiable criteria, tracks progress, and adapts the plan without losing valid progress — with explicit, labelled behaviour when the AI fails.
 
+> SkillForge doesn't just generate a learning path. It adapts to what you can prove you know, preserves what you've learned, and keeps working even when AI fails.
+
+**How the work is split**
+
+| | Responsible for |
+|---|---|
+| **AI** (specialised agents, versioned prompts, Pydantic contracts) | Diagnosis (planning interview, gap analysis, adaptive diagnostic), assessment (exercise answers, technical interviews, lesson and curriculum reviews) and planning (learning path, curriculum map and phases, masterclasses). |
+| **Deterministic code** | Consistency (validation against the skill graph, prerequisites, cycles), evidence (only an independent, correct answer counts), composition of phases into one plan, progress (diffs, kept or re-check), effort and duration arithmetic, and the labelled fallback when the AI fails. |
+| **You** | Approval: every analysis can be corrected, and every plan change — AI, fallback or evidence-driven — is shown as a diff and applied only when you confirm. Reviewers propose; they never edit. |
+
 ## The five core capabilities
 
 | Capability | Where | What it does |
