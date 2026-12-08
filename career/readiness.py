@@ -60,7 +60,8 @@ class Row:
 def _interview_results(goal) -> dict[str, dict]:
     """Latest assessed interview result per competency name (lower case)."""
     results: dict[str, dict] = {}
-    for session in goal.tech_interviews.filter(status=InterviewSession.Status.ASSESSED).select_related("assessment"):
+    for session in goal.tech_interviews.filter(status=InterviewSession.Status.ASSESSED,
+                                               purpose=InterviewSession.Purpose.INTERVIEW).select_related("assessment"):
         for c in session.assessment.competencies:
             key = c["competency"].lower()
             if key not in results and c["coverage"] != "not_assessed":

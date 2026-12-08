@@ -104,6 +104,11 @@ class InterviewSession(models.Model):
         STACK = "stack", "Check knowledge of the stack"
         COMPETENCY = "competency", "Assess one competency"
         SENIORITY = "seniority", "Prepare for a seniority level"
+        DIAGNOSTIC = "diagnostic", "Diagnose prior knowledge before planning"
+
+    class Purpose(models.TextChoices):
+        INTERVIEW = "interview", "Technical interview"
+        DIAGNOSTIC = "diagnostic", "Diagnostic before planning"
 
     class Type(models.TextChoices):
         FUNDAMENTALS = "fundamentals", "Technical fundamentals"
@@ -117,11 +122,17 @@ class InterviewSession(models.Model):
         DEEP = "deep", "Deep — push on limits and edge cases"
 
     class Status(models.TextChoices):
+        PLANNED = "planned", "Topics proposed, not started"
         ACTIVE = "active", "In progress"
         ENDED = "ended", "Ended, not assessed"
         ASSESSED = "assessed", "Assessed"
 
     goal = models.ForeignKey(LearningGoal, on_delete=models.CASCADE, related_name="tech_interviews")
+    # Same conductor loop for both: a professional interview, or a diagnostic of prior knowledge before planning.
+    purpose = models.CharField(max_length=10, choices=Purpose, default=Purpose.INTERVIEW)
+    # Diagnostic only: [{competency, skill_ref, uncertainty, plan_impact, known_basis}] chosen by the AI.
+    plan = models.JSONField(default=list, blank=True)
+    plan_reason = models.TextField(blank=True)
     objective = models.CharField(max_length=12, choices=Objective)
     interview_type = models.CharField(max_length=16, choices=Type, default=Type.MIXED)
     depth = models.CharField(max_length=10, choices=Depth, default=Depth.STANDARD)
@@ -177,6 +188,9 @@ class InterviewAssessment(models.Model):
     # [{kind, competency, reason, step_key, adaptation_id}]
     recommendations = models.JSONField(default=list)
     limitations = models.TextField(blank=True)
+    # Diagnostic only: the learner confirms or corrects the result before it reaches planning.
+    learner_edits = models.JSONField(default=dict, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
     model = models.CharField(max_length=100, blank=True)
     prompt_version = models.CharField(max_length=20, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

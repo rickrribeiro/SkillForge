@@ -46,6 +46,9 @@ def build_gap_input(goal: LearningGoal) -> str:
     from career.jobs import requirements_block  # a goal may prepare for a job opportunity
 
     lines += requirements_block(goal)
+    from curriculum.diagnostic import diagnostic_block  # confirmed diagnostic: observed reasoning, not mastery
+
+    lines += diagnostic_block(goal)
     lines += ["", "## Declared skills (ref | name | declared level | years) — self-reported, not demonstrated"]
     lines += [
         f"{declared_ref(d.skill)} | {d.skill.name} | {d.get_level_display()} | {d.years or '?'}"

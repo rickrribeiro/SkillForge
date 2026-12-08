@@ -114,7 +114,13 @@ def next_move(session: InterviewSession, user) -> InterviewTurn | None:
     if session.turns.count() >= session.max_questions:
         end(session)
         return None
-    move = run_task("tech_interview", input=interviewer_input(session), schema=InterviewerMove, user=user,
+    if session.purpose == InterviewSession.Purpose.DIAGNOSTIC:
+        from curriculum.diagnostic import probe_input  # same loop and checks, a different conductor contract
+
+        task, prompt_input = "diagnostic_probe", probe_input(session)
+    else:
+        task, prompt_input = "tech_interview", interviewer_input(session)
+    move = run_task(task, input=prompt_input, schema=InterviewerMove, user=user,
                     validate=validate_move(session), timeout=120)
     if move.action == "finish":
         end(session)
@@ -170,6 +176,20 @@ def assessment_input(session: InterviewSession) -> str:
     return "\n".join(lines)
 
 
+def finding_problems(findings, turns: dict, names: set[str]) -> list[str]:
+    """Every finding quotes the candidate's answer of a named, answered turn (shared with the diagnostic)."""
+    problems = []
+    for f in findings:
+        turn = turns.get(f.turn)
+        if not turn or turn.skipped or not turn.answered_at:
+            problems.append(f"Finding on turn {f.turn} does not point to an answered turn.")
+        elif not quoted_in(f.evidence, turn.answer):
+            problems.append(f"The quote for '{f.observation[:60]}' is not in the answer of turn {f.turn}; quote it exactly.")
+        if f.competency.strip().lower() not in names:
+            problems.append(f"Finding competency '{f.competency}' is not selected.")
+    return problems
+
+
 def validate_assessment(session: InterviewSession):
     names = {c.lower() for c in competencies(session)}
     turns = {t.order: t for t in session.turns.all()}
@@ -191,14 +211,7 @@ def validate_assessment(session: InterviewSession):
                 problems.append(f"'{c.competency}' was not assessed, so its level is not_rated.")
             if c.coverage != "not_assessed" and c.level == "not_rated":
                 problems.append(f"'{c.competency}' was assessed: give a rubric level.")
-        for f in result.findings:
-            turn = turns.get(f.turn)
-            if not turn or turn.skipped or not turn.answered_at:
-                problems.append(f"Finding on turn {f.turn} does not point to an answered turn.")
-            elif not quoted_in(f.evidence, turn.answer):
-                problems.append(f"The quote for '{f.observation[:60]}' is not in the answer of turn {f.turn}; quote it exactly.")
-            if f.competency.strip().lower() not in names:
-                problems.append(f"Finding competency '{f.competency}' is not selected.")
+        problems += finding_problems(result.findings, turns, names)
         for r in result.recommendations:
             if r.step_key and r.step_key not in step_keys:
                 problems.append(f"Step key '{r.step_key}' is not in the plan; leave it empty.")
