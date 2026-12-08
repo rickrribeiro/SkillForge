@@ -14,8 +14,14 @@ from learning import state as learning_state
 from planning.models import GapAnalysis
 
 PRACTICAL = ("understanding", "application", "autonomy")
+# SkillForge never runs learner code, so no exercise is "verified application".
+MODALITIES = {
+    "understanding": "Understanding shown in an exercise",
+    "application": "Application analysed as text (code not executed)",
+    "autonomy": "Unaided application analysed as text (code not executed)",
+}
 CATEGORIES = [
-    ("demonstrated", "Demonstrated in exercises"),
+    ("demonstrated", "Shown in exercises"),
     ("develop", "Needs development"),
     ("discussed", "Discussed in an interview only"),
     ("declared", "Declared only"),
@@ -44,6 +50,11 @@ class Row:
     @property
     def category_label(self) -> str:
         return dict(CATEGORIES)[self.category]
+
+    @property
+    def modality(self) -> str:
+        """What kind of evidence the exercises are. Nothing here is verified by execution."""
+        return MODALITIES.get(self.exercise_stage, "")
 
 
 def _interview_results(goal) -> dict[str, dict]:
@@ -77,7 +88,8 @@ def _classify(row: Row) -> None:
         row.category = "declared"
     missing = {
         "demonstrated": _unpractised(row) if row.unpractised
-        else "" if row.exercise_stage == "autonomy" else "No unaided application yet.",
+        else "Verified application: code or an artifact that was run or checked." if row.exercise_stage == "autonomy"
+        else "Unaided application, then verified application.",
         "develop": "A correct exercise answer after the difficulty." if not row.unpractised else _unpractised(row),
         "discussed": "Practical evidence: an interview shows reasoning, not implementation.",
         "declared": "Any assessed evidence: a declaration is self-reported.",
@@ -110,11 +122,15 @@ def compute(goal) -> dict:
     job = getattr(goal, "job", None)
     job = job if job and job.status == JobOpportunity.Status.CONFIRMED else None
 
-    rows, other = [], []
+    rows, other, professional = [], [], []
     if job:
         for r in confirmed(job):
-            if not r.is_skill:
+            if r.kind == JobRequirement.Kind.BEHAVIORAL:
                 other.append(r)
+                continue
+            if r.kind == JobRequirement.Kind.EXPERIENCE or r.professional:
+                professional.append(Row(name=r.text, requirement=r, skill=r.skill, required=r.kind != JobRequirement.Kind.DESIRED,
+                                        via=[s for s in r.related_skills.all() if s.pk in by_skill]))
                 continue
             rows.append(Row(name=r.text, requirement=r, skill=r.skill, required=r.kind == JobRequirement.Kind.REQUIRED,
                             via=[s for s in r.related_skills.all() if s.pk in by_skill and s.pk != r.skill_id]))
@@ -122,16 +138,16 @@ def compute(goal) -> dict:
         for s in states:
             rows.append(Row(name=s.skill.name, skill=s.skill, required=s.required.importance == "core"))
 
-    cross_goal = exercise_evidence(goal.profile, {s.pk for r in rows for s in [r.skill, *r.via] if s})
-    for row in rows:
-        if not row.skill:
+    cross_goal = exercise_evidence(goal.profile, {s.pk for r in rows + professional for s in [r.skill, *r.via] if s})
+    for row in rows + professional:
+        if not row.skill and not row.via:
             _classify(row)
             continue
-        if d := declared.get(row.skill.pk):
+        if row.skill and (d := declared.get(row.skill.pk)):
             row.declared = f"Declared {d.get_level_display().lower()} (self-reported)."
         # A job requirement is trained by its own skill and by the goal competencies the match linked
         # to it; it counts as demonstrated only when every one of them has exercise evidence.
-        sources = [row.skill] + row.via if row.via else [row.skill]
+        sources = ([row.skill] if row.skill else []) + row.via if row.via else [row.skill]
         found = []
         for skill in sources:
             evidence = ""
@@ -162,6 +178,8 @@ def compute(goal) -> dict:
         "job": job,
         "rows": sorted(rows, key=lambda r: ([k for k, _ in CATEGORIES].index(r.category), not r.required)),
         "other": other,
+        # Study prepares for these; only past work satisfies them. The status comes from the profile.
+        "professional": professional,
         "counts": counts,
         "categories": CATEGORIES,
         "required_total": len(required),

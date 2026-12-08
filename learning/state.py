@@ -14,8 +14,8 @@ STAGES = [
     ("studied", "Studied"),
     ("completed", "Activity completed"),
     ("understanding", "Understanding shown"),
-    ("application", "Application shown"),
-    ("autonomy", "Autonomy shown"),
+    ("application", "Application analysed as text"),
+    ("autonomy", "Unaided application analysed as text"),
 ]
 
 

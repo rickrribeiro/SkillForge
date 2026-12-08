@@ -1,0 +1,26 @@
+<li class="px-4 py-4">
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div class="min-w-0">
+      <p class="font-medium text-ink">{{ row.name }}</p>
+      <p class="mt-0.5 text-xs text-stone-500">{% if row.skill and row.skill.name != row.name %}{{ row.skill.name }} · {% endif %}{% if row.required %}required{% else %}desirable{% endif %}{% if row.declared %} · {{ row.declared }}{% endif %}</p>
+    </div>
+    {% if professional %}
+    <span class="tag-neutral shrink-0">{{ row.requirement.get_match_display|default:"not compared"|lower }} in profile</span>
+    {% else %}
+    <span class="shrink-0 {% if row.category == 'demonstrated' %}tag-known{% elif row.category == 'develop' %}tag-gap{% elif row.category == 'discussed' %}tag-prereq{% elif row.category == 'declared' %}tag-transfer{% else %}tag-neutral{% endif %}">{{ row.category_label|lower }}</span>
+    {% endif %}
+  </div>
+  {% if professional %}
+    {% if row.requirement.decided_by_code %}<p class="mt-1 text-xs text-zinc-600">{{ row.requirement.decided_by_code }}</p>{% elif row.requirement.match_basis %}<p class="mt-1 text-xs text-zinc-600">{{ row.requirement.match_basis }}</p>{% endif %}
+  {% endif %}
+  <dl class="mt-3 grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+    <div><dt class="text-stone-500">{% if professional %}Preparation in exercises{% else %}Exercises{% endif %}</dt>
+      <dd class="mt-0.5 text-zinc-700">{% if row.exercise %}<span class="font-medium">{{ row.modality }}:</span> {{ row.exercise }}{% else %}—{% endif %}
+        {% for d in row.difficulties|slice:":2" %}<p class="mt-1 text-rose-800">Difficulty: {{ d }}</p>{% endfor %}</dd></div>
+    <div><dt class="text-stone-500">Reasoning in an interview</dt>
+      <dd class="mt-0.5 text-zinc-700">{% if row.interview %}<a class="underline" href="{% url 'career_interview' row.interview.session.pk %}#results">{{ row.interview.level }}</a>{% if row.via %} on {{ row.interview.competency }}{% endif %} ({{ row.interview.session.created_at|date:"M j" }}){% if row.interview.gaps %}<p class="mt-1">{{ row.interview.gaps|truncatechars:140 }}</p>{% endif %}{% else %}—{% endif %}</dd></div>
+    <div><dt class="text-stone-500">Missing evidence</dt><dd class="mt-0.5 text-zinc-700">{% if professional %}Professional experience, from past work.{% else %}{{ row.missing }}{% endif %}</dd></div>
+    <div><dt class="text-stone-500">Next</dt><dd class="mt-0.5">{% if row.action %}<a class="underline decoration-stone-300 hover:decoration-ink" href="{{ row.action.1 }}">{{ row.action.0 }}</a>{% else %}—{% endif %}</dd></div>
+  </dl>
+  {% if row.via %}<p class="mt-2 text-xs text-stone-500">{% if professional %}Prepared in this goal by{% else %}Trained in this goal by{% endif %}: {% for s in row.via %}{{ s.name }}{% if not forloop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+</li>
