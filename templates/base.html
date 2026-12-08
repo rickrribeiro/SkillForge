@@ -40,7 +40,7 @@
       </div>
       <a class="nav-link {% if name == 'goal_overview' or 'interview' in name and 'career' not in name %}active{% endif %}" href="{% url 'goal_overview' nav_goal.pk %}">Goal overview</a>
       <a class="nav-link {% if 'gap' in name %}active{% endif %}" href="{% url 'gap_analysis' nav_goal.pk %}">Gap analysis</a>
-      <a class="nav-link {% if 'path' in name or 'step' in name or name == 'study' or name == 'practice' %}active{% endif %}" href="{% url 'learning_path' nav_goal.pk %}">Learning path</a>
+      <a class="nav-link {% if 'path' in name or 'step' in name or 'curriculum' in name or name == 'study' or name == 'practice' %}active{% endif %}" href="{% url 'learning_path' nav_goal.pk %}">Learning path</a>
       <a class="nav-link {% if name == 'knowledge_map' %}active{% endif %}" href="{% url 'knowledge_map' nav_goal.pk %}">Knowledge map</a>
       <a class="nav-link {% if name == 'learning_state' %}active{% endif %}" href="{% url 'learning_state' nav_goal.pk %}">Learning state</a>
       <a class="nav-link {% if 'career' in name %}active{% endif %}" href="{% url 'career_home' nav_goal.pk %}">Career readiness</a>

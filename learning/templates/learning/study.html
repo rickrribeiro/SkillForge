@@ -22,6 +22,7 @@
       </div>
       <h1 class="h1 mt-2">{{ step.title }}</h1>
       <p class="mt-1 text-zinc-600">{{ step.objective }}</p>
+      {% if step.autonomy or step.deliverables %}<p class="mt-2 text-sm text-zinc-700">{% if step.autonomy %}<span class="tag-prereq">{{ step.get_autonomy_display|lower }}</span> {% endif %}{% if step.deliverables %}Hand in: {{ step.deliverables|join:"; " }} <span class="text-xs text-stone-500">(text, links or excerpts; SkillForge never runs your code, so a hand-in is analysed as text)</span>{% endif %}</p>{% endif %}
     </header>
 
     {% if lesson %}

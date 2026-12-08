@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Diagnostic · {{ goal.name }}{% endblock %}
+{% block content %}
+{% include "partials/in_flight.html" %}
+{% include "curriculum/_tabs.html" %}
+<div class="max-w-3xl space-y-6">
+  <header>
+    <h1 class="h1">Where should your plan start?</h1>
+    <p class="muted mt-1">A few questions on what is uncertain about your prior knowledge, so the plan neither repeats what you know nor assumes what you do not. It is not an exam: there is no minimum, you can skip any question and stop at any time. Short answers show reasoning, never mastery; later exercises still count.</p>
+  </header>
+
+  {% if not session or session.status == "planned" and not session.plan %}
+  <section class="panel-pad">
+    <p class="text-sm text-zinc-700"><span class="{% if recommended %}tag-known{% else %}tag-neutral{% endif %}">{% if recommended %}recommended{% else %}probably not needed{% endif %}</span> {{ why }}</p>
+    {% if session and session.plan_reason %}<p class="mt-2 text-sm text-zinc-600">Last check: {{ session.plan_reason }}</p>{% endif %}
+    <form method="post" class="mt-4" data-loading="Choosing what to check…">{% csrf_token %}<button name="action" value="plan" class="btn-primary" {% if not ai_ready %}disabled{% endif %}>See what would be checked</button></form>
+  </section>
+
+  {% elif session.status == "planned" %}
+  <form method="post" class="panel-pad space-y-4" data-loading="Preparing the first question…">{% csrf_token %}
+    <input type="hidden" name="session" value="{{ session.pk }}">
+    <p class="text-sm text-zinc-700">{{ session.plan_reason }}</p>
+    <ul class="space-y-3">
+      {% for t in session.plan %}
+      <li><label class="flex gap-3 rounded-md border border-stone-200 px-3 py-2.5 text-sm hover:bg-stone-50"><input type="checkbox" name="topic" value="{{ forloop.counter0 }}" checked class="mt-1">
+        <span><span class="font-medium text-ink">{{ t.competency }}</span>
+          <span class="mt-0.5 block text-zinc-700">{{ t.uncertainty }}</span>
+          <span class="mt-0.5 block text-xs text-stone-500">Would change: {{ t.plan_impact }}</span></span></label></li>
+      {% endfor %}
+    </ul>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <label class="text-sm text-zinc-700">Length <select name="minutes" class="input ml-1 inline-block !w-auto !py-1"><option value="9">About 9 minutes</option><option value="12" selected>About 12 minutes</option><option value="18">About 18 minutes</option></select></label>
+      <div class="flex gap-2"><a href="{% url 'curriculum_home' goal.pk %}" class="btn-ghost">Skip the diagnostic</a><button name="action" value="start" class="btn-primary" {% if not ai_ready %}disabled{% endif %}>Start</button></div>
+    </div>
+  </form>
+
+  {% elif session.status == "active" or session.status == "ended" %}
+  <section class="panel-pad flex flex-wrap items-center justify-between gap-3"><p class="text-sm text-zinc-700">A diagnostic is {% if session.status == "active" %}in progress{% else %}waiting to be read{% endif %}.</p><a class="btn-primary" href="{% url 'career_interview' session.pk %}">Continue</a></section>
+
+  {% else %}
+  {% with a=session.assessment %}
+  <form method="post" class="space-y-4">{% csrf_token %}
+    <input type="hidden" name="session" value="{{ session.pk }}">
+    <div class="panel-pad"><p class="eyebrow">Result</p><p class="mt-2 text-zinc-800">{{ a.summary }}</p>
+      <p class="mt-3 rounded-md bg-stone-50 px-3 py-2 text-xs text-stone-600"><span class="font-medium">What this cannot show:</span> {{ a.limitations }}</p></div>
+    {% for t in topics %}
+    <section class="panel-pad space-y-2 text-sm">
+      <div class="flex flex-wrap items-start justify-between gap-2"><p class="font-medium text-ink">{{ t.competency }}</p><span class="tag-neutral">{{ t.coverage|cut:"_" }}</span></div>
+      <dl class="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+        <div><dt class="text-xs text-stone-500">Declared</dt><dd class="text-zinc-700">{{ t.declared }}</dd></div>
+        <div><dt class="text-xs text-stone-500">Reasoning observed</dt><dd class="text-zinc-700">{{ t.observed|default:"—" }}</dd></div>
+        <div><dt class="text-xs text-stone-500">Gaps identified</dt><dd class="text-zinc-700">{{ t.gaps|default:"—" }}</dd></div>
+        <div><dt class="text-xs text-stone-500">Still uncertain</dt><dd class="text-zinc-700">{{ t.remaining_uncertainty|default:"—" }}</dd></div>
+      </dl>
+      {% for f in a.findings %}{% if f.competency == t.competency %}
+      <blockquote class="border-l-2 border-stone-300 pl-3 text-xs text-zinc-600"><span class="{% if f.kind == 'strength' %}text-emerald-700{% elif f.kind == 'gap' %}text-rose-700{% else %}text-violet-700{% endif %}">{% if f.kind == "hypothesis" %}hypothesis{% else %}{{ f.kind }}{% endif %}:</span> {{ f.observation }} “{{ f.evidence }}” — <a class="underline" href="{% url 'career_interview' session.pk %}#turn-{{ f.turn }}">answer {{ f.turn }}</a></blockquote>
+      {% endif %}{% endfor %}
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <label class="text-xs text-stone-500">Plan starts with
+          <select name="rec-{{ forloop.counter0 }}" class="input mt-0.5 !py-1 text-sm" {% if a.confirmed_at %}disabled{% endif %}>{% for key, label in recommendations.items %}<option value="{{ key }}" {% if key == t.final %}selected{% endif %}>{{ label }}{% if key == t.recommendation %} (suggested){% endif %}</option>{% endfor %}</select></label>
+        <label class="grow text-xs text-stone-500">Your note (optional)<input name="note-{{ forloop.counter0 }}" class="input mt-0.5 !py-1" placeholder="e.g. I used this daily until 2022" value="{{ t.note }}" {% if a.confirmed_at %}disabled{% endif %}></label>
+      </div>
+      <p class="text-xs text-stone-500">{{ t.rationale }}</p>
+    </section>
+    {% endfor %}
+    {% if a.confirmed_at %}
+    <p class="text-sm text-emerald-800">Confirmed on {{ a.confirmed_at|date:"M j, H:i" }}. The gap analysis, the planner and the curriculum map read it.</p>
+    {% else %}
+    <div class="flex justify-end gap-2"><button name="action" value="confirm" class="btn-primary">Confirm for planning</button></div>
+    {% endif %}
+  </form>
+  {% endwith %}
+  <form method="post">{% csrf_token %}<button name="action" value="plan" class="btn-ghost btn-sm">Run a new diagnostic</button></form>
+  {% endif %}
+</div>
+{% endblock %}

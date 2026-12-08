@@ -2,12 +2,12 @@
 {% block title %}Interview · {{ goal.name }}{% endblock %}
 {% block content %}
 {% include "partials/in_flight.html" %}
-{% include "career/_tabs.html" %}
+{% if session.purpose == "diagnostic" %}{% include "curriculum/_tabs.html" with tab="diagnostic" %}{% else %}{% include "career/_tabs.html" %}{% endif %}
 <div class="mx-auto max-w-3xl">
   <header class="mb-6 flex flex-wrap items-baseline justify-between gap-2">
     <div>
-      <h1 class="h1">{{ session.get_interview_type_display }}</h1>
-      <p class="mt-1 text-sm text-stone-500">{{ session.get_objective_display }}{% if session.target_seniority %} ({{ session.target_seniority }}){% endif %} · {% for k in session.skills.all %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      <h1 class="h1">{% if session.purpose == "diagnostic" %}Diagnostic before planning{% else %}{{ session.get_interview_type_display }}{% endif %}</h1>
+      <p class="mt-1 text-sm text-stone-500">{% if session.purpose != "diagnostic" %}{{ session.get_objective_display }}{% else %}Where should your plan start?{% endif %}{% if session.target_seniority %} ({{ session.target_seniority }}){% endif %} · {% for k in session.skills.all %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
     </div>
     <p class="text-xs text-stone-500">{{ answered|length }} of up to {{ session.max_questions }} questions · {{ session.get_status_display|lower }}</p>
   </header>
@@ -35,7 +35,7 @@
       <div class="lesson !text-[16px]">{{ current.question|linebreaks }}</div>
       <textarea name="answer" rows="10" class="input font-mono text-[13px]" placeholder="Explain your reasoning. Code is read, not executed." aria-label="Your answer" autofocus></textarea>
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <button name="action" value="end" class="btn-ghost" formnovalidate onclick="return confirm('End the interview now and assess what you answered?')">End and assess</button>
+        <button name="action" value="end" class="btn-ghost" formnovalidate onclick="return confirm('End now and read what you answered?')">End now</button>
         <div class="flex gap-2"><button name="action" value="skip" class="btn-outline" formnovalidate>Skip</button><button name="action" value="answer" class="btn-primary">Submit answer</button></div>
       </div>
       <p data-loading-hint hidden class="text-right text-xs text-stone-500">The next question usually takes 5–20 seconds.</p>
@@ -53,7 +53,9 @@
     </form>
   {% endif %}
 
-  {% if assessment %}
+  {% if assessment and session.purpose == "diagnostic" %}
+  <div class="panel-pad mt-6 flex flex-wrap items-center justify-between gap-3"><p class="text-sm text-zinc-700">The answers were read. Review the result and confirm or correct it before planning uses it.</p><a class="btn-primary" href="{% url 'curriculum_diagnostic' goal.pk %}">Review the result</a></div>
+  {% elif assessment %}
   <section id="results" class="mt-8 space-y-6">
     <div class="panel-pad">
       <p class="eyebrow">Assessment</p>

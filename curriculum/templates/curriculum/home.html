@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}How to plan · {{ goal.name }}{% endblock %}
+{% block content %}
+{% include "partials/in_flight.html" %}
+{% include "curriculum/_tabs.html" %}
+<div class="max-w-4xl space-y-6">
+  <header>
+    <h1 class="h1">How should this plan be built?</h1>
+    <p class="muted mt-1">Both modes end in the same kind of plan: steps with lessons, exercises, tutor, flashcards and progress. They differ in how much structure is designed before the steps. Your current plan stays active until you apply a new one.</p>
+  </header>
+
+  {% if not analysis %}
+  <div class="panel-pad text-sm text-zinc-700">Run the <a class="underline" href="{% url 'gap_analysis' goal.pk %}">gap analysis</a> first: both modes start from the skills it identifies.</div>
+  {% else %}
+  <div class="grid gap-4 md:grid-cols-2">
+    <section class="panel-pad {% if mode == 'direct' %}ring-2 ring-ink{% endif %}">
+      <p class="flex items-center justify-between"><span class="h2">Direct planning</span>{% if mode == "direct" %}<span class="tag-known">recommended</span>{% endif %}</p>
+      <p class="mt-2 text-sm text-zinc-700">One planner writes every step at once. Best for bounded goals: a stack for an existing service, one project.</p>
+      <a href="{% url 'learning_path' goal.pk %}" class="btn-outline mt-4">Use the direct planner</a>
+    </section>
+    <section class="panel-pad {% if mode == 'hierarchical' %}ring-2 ring-ink{% endif %}">
+      <p class="flex items-center justify-between"><span class="h2">Hierarchical planning</span>{% if mode == "hierarchical" %}<span class="tag-known">recommended</span>{% endif %}</p>
+      <p class="mt-2 text-sm text-zinc-700">First a map you approve: knowledge, competencies, phases, milestones and a cumulative project. Then each phase is designed in detail, one at a time, and composed into the plan. Best for long formations and specializations.</p>
+      {% if current %}
+      <a href="{% url 'curriculum_map' current.pk %}" class="btn-primary mt-4">Open map v{{ current.version }}</a>
+      {% else %}
+      <form method="post" class="mt-4" data-loading="Designing the map (a few minutes)…">{% csrf_token %}<button class="btn-primary" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>Design the curriculum map</button></form>
+      {% endif %}
+    </section>
+  </div>
+  <div class="panel-pad text-sm">
+    <p class="eyebrow">Why {{ mode }}</p>
+    <ul class="mt-2 list-disc space-y-1 pl-5 text-zinc-700">{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+    <p class="mt-2 text-xs text-stone-500">Weekly hours change how long it takes, never what is covered.{% if goal.constraints %} Your constraints (“{{ goal.constraints|truncatechars:80 }}”) go to the planner; a hard deadline is shown as a trade-off, not as silent cuts.{% endif %}</p>
+  </div>
+  {% endif %}
+
+  <section class="panel-pad flex flex-wrap items-center justify-between gap-4">
+    <div class="max-w-2xl">
+      <p class="h2">Diagnostic before planning <span class="text-sm font-normal text-stone-500">· optional</span></p>
+      <p class="mt-1 text-sm text-zinc-700">{{ diagnostic_why }}</p>
+    </div>
+    <a href="{% url 'curriculum_diagnostic' goal.pk %}" class="{% if diagnostic_recommended %}btn-primary{% else %}btn-outline{% endif %}">{% if diagnostic and diagnostic.status == "assessed" %}See the diagnostic{% elif diagnostic_recommended %}Take the diagnostic{% else %}Open{% endif %}</a>
+  </section>
+
+  {% if maps|length > 1 %}
+  <section class="text-sm"><p class="eyebrow">Map versions</p>
+    <ul class="mt-2 space-y-1">{% for m in maps %}<li><a class="underline" href="{% url 'curriculum_map' m.pk %}">v{{ m.version }}</a> <span class="text-xs text-stone-500">{{ m.get_status_display|lower }} · {{ m.created_at|date:"M j, H:i" }}{% if m.adjustment %} · “{{ m.adjustment|truncatechars:70 }}”{% endif %}</span></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

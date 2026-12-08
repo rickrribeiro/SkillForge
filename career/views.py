@@ -146,7 +146,7 @@ def career_home(request, goal):
 @goal_view
 def interview_list(request, goal):
     return render(request, "career/interviews.html", {
-        "goal": goal, "tab": "interviews", "sessions": goal.tech_interviews.prefetch_related("skills"),
+        "goal": goal, "tab": "interviews", "sessions": goal.tech_interviews.filter(purpose=InterviewSession.Purpose.INTERVIEW).prefetch_related("skills"),
     })
 
 
@@ -245,7 +245,12 @@ def interview_action(request, pk):
             messages.info(request, "Interview ended. There were no answers to assess.")
             return redirect("career_interview", session.pk)
         try:
-            with single_flight(f"tech_interview:{session.pk}", "Assessing the interview"):
+            with single_flight(f"tech_interview:{session.pk}", "Assessing the answers"):
+                if session.purpose == InterviewSession.Purpose.DIAGNOSTIC:
+                    from curriculum import diagnostic
+
+                    diagnostic.assess(session, request.user)
+                    return redirect("curriculum_diagnostic", session.goal_id)
                 interviews.assess(session, request.user)
         except AlreadyRunning as exc:
             tell_busy(request, exc)

@@ -23,6 +23,7 @@
         <button name="mode" value="ai" class="btn-accent" {% if not ai_ready %}disabled title="Connect the AI in Settings"{% endif %}>Generate with AI</button>
         <p data-loading-hint hidden class="w-full text-xs text-stone-500">The planner usually needs 30–90 seconds.</p>
       </form>
+      <p class="mt-4 text-sm text-stone-600">Long formation or specialization? <a class="underline" href="{% url 'curriculum_home' goal.pk %}">Plan it in phases</a>, with an optional diagnostic first.</p>
     {% endif %}
   </div>
 {% else %}
@@ -120,6 +121,7 @@
           </div>
           <p data-loading-hint hidden class="text-xs text-stone-500">Usually 30–90 seconds.</p>
         </form>
+        <p class="mt-3 text-xs text-stone-500"><a class="underline" href="{% url 'curriculum_home' goal.pk %}">Planning options</a>: hierarchical planning in phases, and an optional diagnostic.</p>
       </section>
     </aside>
   </div>
