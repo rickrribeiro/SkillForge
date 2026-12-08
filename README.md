@@ -33,6 +33,9 @@ Each learning goal is an independent journey (its own interview, analysis, plan 
 | Job opportunity | Paste a job description (kept verbatim): requirements are extracted with a quote from the text or marked inferred, mapped to the skill graph, and reviewed by you. The match says, per requirement, declared, transferable, partial gap, missing or unknown; only a correct assessed exercise makes one demonstrated. A goal created from or linked to the job passes the requirements to the gap analysis and the plan. No scraping, no employability score. |
 | Technical interviews | Adaptive interview per goal (fundamentals, system design, code reasoning, debugging or mixed): one question at a time, follow-ups that test the limits of your last answer, no answers given, end any time. A separate assessor quotes your answers for every finding. Suggestions go through the normal adaptation flow; interviews never count as exercise evidence. |
 | Career readiness | Per goal, with or without a job: what is demonstrated in exercises, only discussed in an interview, only declared, not assessed, or needs development, what evidence is missing, and the next action. Never a hiring prediction. |
+| Diagnostic before planning | Optional, recommended only when the plan would build on declared or transferable skills nobody checked. Pick the topics and the minutes, skip or stop any time; questions adapt to each answer. The result separates declared, observed, gaps and remaining uncertainty, quotes your answers, and you confirm or correct each starting point before the gap analysis and the planner read it. It never raises mastery. |
+| Hierarchical planning | For broad formations, *How to plan* recommends (with reasons) planning in phases instead of one direct plan. The Curriculum Architect drafts a map: knowledge with priority and treatment, competencies, phases, milestones, a cumulative project with growing autonomy. You approve it or ask for an adjustment; your current plan stays active. Each phase is then designed separately (failures are isolated, resume continues, unchanged phases are reused, one phase can be redesigned). Code composes the phases into an ordinary plan proposal with the usual diff; progress carries only to identical steps. |
+| Curriculum review | An independent reviewer reports findings on the map and the designed phases, each with exact references and a quote or an identified absence, checked by code. Zero findings is valid. Accepting a finding starts one phase redesign or a new map version; nothing is applied automatically. |
 
 Slow generations run once per target: a second submit, reload or tab is told what is already running, and the page refreshes when it is done.
 
@@ -81,6 +84,7 @@ planning/  GapAnalysis, LearningPath versions, Steps, proposals/diffs, estimates
 ai/        run_task(), Sign in with ChatGPT client, fake engine, prompts/, AIRun log
 learning/  lessons, exercises, tutor, flashcards (extensions)
 career/    job requirements and match, technical interviews and their assessment, readiness
+curriculum/ diagnostic, curriculum map, phase design, deterministic composition, curriculum review
 ```
 
 - **AI proposes, code decides.** Each agent call is `ai.engine.run_task(task, input, schema, validate)`: a versioned prompt (`ai/prompts/<task>.md`), a Pydantic contract, a timeout, retries only for recoverable failures (max 2 calls), one corrective retry when semantic validation fails, and an `AIRun` record.
