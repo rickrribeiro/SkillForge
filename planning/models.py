@@ -131,7 +131,14 @@ class Step(models.Model):
         FOUNDATION = "foundation", "Foundation"
         WORKSHOP = "workshop", "Workshop"
         PROJECT = "project", "Project"
+        ASSESSMENT = "assessment", "Assessment"
         REVIEW = "review", "Review"
+
+    class Autonomy(models.TextChoices):
+        GUIDED = "guided", "Guided practice"
+        ASSISTED = "assisted", "Application with help"
+        INDEPENDENT = "independent", "Independent application"
+        DEFENSE = "defense", "Technical defence"
 
     class Status(models.TextChoices):
         TODO = "todo", "To do"
@@ -150,6 +157,10 @@ class Step(models.Model):
     outcome = models.TextField(blank=True)
     practice = models.TextField(blank=True)
     completion_criteria = models.JSONField(default=list)
+    # Set by hierarchical planning; empty for steps from the direct planner.
+    central_question = models.TextField(blank=True)
+    autonomy = models.CharField(max_length=12, choices=Autonomy, blank=True)
+    deliverables = models.JSONField(default=list, blank=True)
     effort_hours = models.DecimalField(max_digits=5, decimal_places=1)
     skills = models.ManyToManyField(Skill, blank=True, related_name="+")
     prerequisites = models.ManyToManyField("self", symmetrical=False, blank=True, related_name="unlocks")
@@ -210,6 +221,11 @@ class PathProposal(models.Model):
     reason = models.TextField(blank=True)
     payload = models.JSONField()
     diff = models.JSONField(default=dict)
+    # Hierarchical planning: the approved map it was composed from, and how (K → steps, links, phases).
+    curriculum_map = models.ForeignKey(
+        "curriculum.CurriculumMap", null=True, blank=True, on_delete=models.SET_NULL, related_name="proposals"
+    )
+    manifest = models.JSONField(default=dict, blank=True)
     applied_at = models.DateTimeField(null=True, blank=True)
     discarded_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
