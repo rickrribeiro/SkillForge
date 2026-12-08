@@ -64,7 +64,7 @@ Without a connection everything still runs: every AI action offers a determinist
 
 ### Try failure handling
 
-In **Settings**, turn on **Simulate AI outage**. Every AI call then fails immediately (no model is called, credentials untouched). Run the gap analysis or a plan update: the current data stays as it was, the error is named, and the fallback is offered. Every AI task, attempt count and failure kind is listed under *Recent AI runs*.
+In **Settings**, turn on **Simulate AI outage**. AI buttons stay enabled, but every AI call then fails immediately (no model is called, credentials untouched) and a banner says what still works. Run the gap analysis or a plan update: the current data stays as it was, the error is named, and the fallback is offered. Turn the switch off and retry to recover. Every AI task, attempt count and failure kind is listed under *Recent AI runs*.
 
 ### Tests
 
@@ -101,3 +101,12 @@ SkillForge is meant to run locally over `http://127.0.0.1` (`DEBUG` defaults to 
 ## Validation
 
 `uv run python manage.py validate_scenario` runs one synthetic learner against the real AI and exports every artifact; `--until-plan` stops after the interview, gap analysis and plan. `benchmark_reviews` runs each lesson reviewer once on fixed fixtures. Both write to `var/validation/` and are never run by tests.
+
+## Roadmap (not implemented)
+
+- **Re-evaluate earlier reviewer findings**: after a localized redesign, re-run the Curriculum Reviewer on the changed phase and mark earlier findings resolved or still open.
+- **Career pivot / what-if**: compare two target roles from the same profile and show which gaps and finished steps carry over before switching.
+- **Spaced review from demonstrated gaps**: schedule flashcards and short re-checks from assessed answers that showed a gap, not only from lesson content.
+- **Socratic tutor during practice**: guiding questions while an exercise is open, recorded as `with_hint` so it never counts as independent evidence.
+- **Competency map over time**: show how each skill moved from gap or bridge to demonstrated, citing the assessed answers behind each change.
+- **Deeper evidence → curriculum adaptation**: let accumulated practice evidence trigger a localized phase redesign in hierarchical plans, through the same reviewed-proposal flow.
