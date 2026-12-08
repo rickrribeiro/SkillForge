@@ -17,6 +17,7 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
+from django.utils import timezone
 
 from ai.errors import AIError
 from learning import review
@@ -46,8 +47,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         base = Path(options["dir"])
-        fixtures, out = base / "fixtures", base / "results"
-        out.mkdir(parents=True, exist_ok=True)
+        # Each run writes its own folder: earlier results are never overwritten.
+        fixtures, out = base / "fixtures", base / "results" / timezone.now().strftime("%Y%m%d-%H%M%S")
+        out.mkdir(parents=True, exist_ok=False)
         step = (
             Step.objects.filter(path__goal__profile__user__username="validation-learner", path__is_active=True)
             .filter(Q(key__contains="cancel"))
