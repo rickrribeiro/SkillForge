@@ -195,4 +195,4 @@ Decisions that shaped SkillForge, each traceable to its commits through a `Decis
 
 ## Anything else
 
-D1–D24 date from day 5 (Dec 7); D25–D27 and the D23/D24 follow-up fixes from day 6 (Dec 8), as the commit dates show. Validation exports live only in git-ignored `var/validation/`; nothing from them, and no credential or real data, is committed.
+D1–D24 date from day 5 (Dec 7); D25–D27 and the D23/D24 follow-up fixes from day 6 (Dec 8), as the commit dates show. **Deviation from rule 2:** the entries for D23–D27 were written after their first implementation commits (D23/D24 in `61fd8d0`, D25–D27 in `ca86262`), not with or before them; the decisions were made when the code was, and the history was left as it is rather than rewritten. Validation exports live only in git-ignored `var/validation/`; nothing from them, and no credential or real data, is committed.
