@@ -5,7 +5,7 @@
   <p class="eyebrow">{% if proposal.base_path %}Plan update · from v{{ proposal.base_path.version }}{% else %}New plan{% endif %}</p>
   <h1 class="h1 mt-1">{{ schema.title }}</h1>
   <div class="mt-2 flex flex-wrap items-center gap-2">
-    {% if proposal.source == "fallback" %}<span class="tag-fallback">FALLBACK · no AI</span>{% else %}<span class="tag-ai">AI · Learning Planner</span>{% endif %}
+    {% if proposal.manifest.origin == "evidence" %}<span class="tag-neutral" title="Built by code from your evidence; no model was called. The rest of the plan is unchanged.">EVIDENCE · no AI call</span>{% elif proposal.source == "fallback" %}<span class="tag-fallback">FALLBACK · no AI</span>{% else %}<span class="tag-ai">AI · Learning Planner</span>{% endif %}
     {% if not proposal.is_open %}<span class="tag-neutral">{% if proposal.applied_at %}applied{% else %}discarded{% endif %}</span>{% endif %}
   </div>
   {% if proposal.reason %}

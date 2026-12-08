@@ -52,6 +52,8 @@ class ExplainablePlanTests(TestCase):
         page = self.client.get(reverse("path_proposal", args=[proposal.pk]))
         self.assertContains(page, "Why this change")
         self.assertContains(page, "from exercise evidence")
+        self.assertContains(page, "EVIDENCE · no AI call")
+        self.assertNotContains(page, "AI · Learning Planner")
         notes = [i.get("note") for i in proposal.diff["steps"]]
         self.assertIn("moved, progress kept", notes)  # the done step shifted down one place
         self.assertEqual(sum(1 for n in notes if n), 1)  # untouched to-do steps are not flagged

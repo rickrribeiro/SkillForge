@@ -207,10 +207,14 @@ def remedial_proposal(adaptation: Adaptation):
         payload["modules"].append({"title": module.title, "objective": module.objective, "steps": steps})
     schema = PathProposalSchema.model_validate(payload)
     paths.validate_path_proposal(schema, path.analysis, min_steps=1)
-    return paths.store_proposal(
+    proposal = paths.store_proposal(
         path.goal, path.analysis, path, schema, path.source,
         f"Focused practice on {adaptation.difficulty} (from {'interview' if adaptation.interview_id else 'exercise'} evidence)",
     )
+    # Built by code, no model call: say so on the proposal (its source stays the base plan's).
+    proposal.manifest = {"origin": "evidence", "adaptation": adaptation.pk}
+    proposal.save(update_fields=["manifest"])
+    return proposal
 
 
 def decide(adaptation: Adaptation, accept: bool):
