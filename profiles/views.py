@@ -15,9 +15,15 @@ from learning.rendering import render_markdown
 from planning import overview
 from profiles import goals as goal_service
 from profiles import interview as interview_service
-from profiles.forms import DeclaredSkillForm, GoalForm, ProfileForm, RenameGoalForm, SkillLevelForm
+from profiles.forms import (
+    DeclaredSkillForm,
+    GoalForm,
+    ProfileForm,
+    RenameGoalForm,
+    SkillLevelForm,
+)
 from profiles.goals import goal_view
-from profiles.models import DeclaredSkill, Interview, LearnerProfile, LearningGoal
+from profiles.models import DeclaredSkill, Interview, LearningGoal
 from profiles.services import declare_skill, get_or_create_profile, grouped_skills
 
 

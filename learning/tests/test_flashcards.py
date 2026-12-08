@@ -1,6 +1,6 @@
 """Flashcards: deterministic scheduling, isolated per goal, never evidence."""
 
-from datetime import datetime, timedelta, timezone as tz
+from datetime import UTC, datetime, timedelta
 
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -11,7 +11,7 @@ from learning.models import Flashcard, Review
 from learning.tests.helpers import learner_with_path, lesson_payload
 from planning.tests.factories import add_goal
 
-NOW = datetime(2026, 12, 7, 12, tzinfo=tz.utc)
+NOW = datetime(2026, 12, 7, 12, tzinfo=UTC)
 
 
 class SchedulerTests(SimpleTestCase):

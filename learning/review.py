@@ -322,7 +322,7 @@ def apply(step, finding_ids: list[int], confirm_remove: bool = False) -> Lesson:
         try:
             locate(text, f)
         except ValueError as exc:
-            raise CannotApply(f"{f.ref} no longer fits the lesson: {exc}.")
+            raise CannotApply(f"{f.ref} no longer fits the lesson: {exc}.") from exc
     clashes = conflicts(findings, text)
     if clashes:
         first = next(iter(clashes))

@@ -8,7 +8,16 @@ from ai.engine import ai_available
 from ai.errors import AIError, ValidationFailed
 from ai.locks import AlreadyRunning, running, single_flight, tell_busy, touch
 from learning import cards, practice, review, services, state
-from learning.models import Adaptation, Exercise, Explanation, Flashcard, Lesson, LessonReview, Review, ReviewFinding
+from learning.models import (
+    Adaptation,
+    Exercise,
+    Explanation,
+    Flashcard,
+    Lesson,
+    LessonReview,
+    Review,
+    ReviewFinding,
+)
 from learning.rendering import render_markdown
 from planning import paths
 from planning.gaps import current_analysis

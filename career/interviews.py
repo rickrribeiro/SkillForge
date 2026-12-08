@@ -115,7 +115,9 @@ def next_move(session: InterviewSession, user) -> InterviewTurn | None:
         end(session)
         return None
     if session.purpose == InterviewSession.Purpose.DIAGNOSTIC:
-        from curriculum.diagnostic import probe_input  # same loop and checks, a different conductor contract
+        from curriculum.diagnostic import (
+            probe_input,  # same loop and checks, a different conductor contract
+        )
 
         task, prompt_input = "diagnostic_probe", probe_input(session)
     else:

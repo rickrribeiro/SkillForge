@@ -10,7 +10,12 @@ from ai.engine import FakeEngine
 from ai.locks import AlreadyRunning, single_flight
 from ai.models import InFlight
 from learning.models import Adaptation, Exercise, Lesson
-from learning.tests.helpers import assessment, exercise_set, learner_with_path, lesson_payload
+from learning.tests.helpers import (
+    assessment,
+    exercise_set,
+    learner_with_path,
+    lesson_payload,
+)
 from profiles.models import Interview
 
 

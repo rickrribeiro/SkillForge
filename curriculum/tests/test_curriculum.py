@@ -10,7 +10,7 @@ from career.models import InterviewSession
 from curriculum import architect, compose, diagnostic, phases, review
 from curriculum.models import CurriculumMap, PhaseExpansion
 from curriculum.schemas import CurriculumMapDraft
-from curriculum.tests.factories import map_draft, expansion
+from curriculum.tests.factories import expansion, map_draft
 from learning.tests.helpers import learner_with_path
 from planning.gaps import build_gap_input
 from planning.models import LearningPath, PathProposal, Step
@@ -138,8 +138,8 @@ class MapTests(TestCase):
         FakeEngine.script(expansion("P1"), expansion("P2"), p3)
         self.client.post(reverse("curriculum_map_action", args=[cmap.pk]), {"action": "expand_all"})
         links = compose.compose(cmap).manifest["cross_phase_links"]
-        self.assertTrue(all(l["step"][:2] != l["requires"][:2] for l in links), links)
-        self.assertNotIn("p3-handlers", {l["requires"] for l in links})
+        self.assertTrue(all(link["step"][:2] != link["requires"][:2] for link in links), links)
+        self.assertNotIn("p3-handlers", {link["requires"] for link in links})
 
     def test_composition_refuses_missing_phases_and_untaught_knowledge(self):
         cmap = self.approved_map()

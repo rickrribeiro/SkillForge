@@ -120,7 +120,7 @@ def manual_briefing(interview: Interview) -> str:
     """Draft for writing the briefing by hand when the AI is unavailable."""
     lines = ["**Goal and scope**", "", "**Starting point**", "", "**Context and constraints**", "", "**How to teach**", ""]
     answered = []
-    for q, a in zip(interview.turns[::2], interview.turns[1::2]):
+    for q, a in zip(interview.turns[::2], interview.turns[1::2], strict=False):
         if not a.get("skipped"):
             answered.append(f"- {q['text']} — {a['text']}")
     if answered:

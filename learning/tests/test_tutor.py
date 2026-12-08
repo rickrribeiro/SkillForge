@@ -7,7 +7,12 @@ from ai.engine import FakeEngine
 from ai.errors import AIError, FailureKind
 from learning import state
 from learning.models import Exercise, TutorMessage
-from learning.tests.helpers import assessment, exercise_set, learner_with_path, lesson_payload
+from learning.tests.helpers import (
+    assessment,
+    exercise_set,
+    learner_with_path,
+    lesson_payload,
+)
 
 
 def reply(text="Because the send waits for a receiver.", suggestion="practice"):

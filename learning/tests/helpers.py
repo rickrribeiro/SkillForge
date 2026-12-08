@@ -33,7 +33,7 @@ def exercise_set(n=3):
         {"kind": kind, "title": f"Exercise {i}", "prompt_markdown": f"Explain thing {i}.",
          "criteria": ["Explains blocking", "Mentions the receiver"], "hint": "Think about who waits.",
          "reference_answer": f"SECRET-REFERENCE-{i}"}
-        for i, kind in zip(range(n), ["conceptual", "code_reading", "implementation"])
+        for i, kind in zip(range(n), ["conceptual", "code_reading", "implementation"], strict=False)
     ]}
 
 

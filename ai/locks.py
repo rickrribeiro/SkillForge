@@ -56,7 +56,7 @@ def single_flight(key: str, label: str):
             row = InFlight.objects.create(key=key, label=label, pid=os.getpid())
     except IntegrityError:
         running = _fresh().filter(key=key).first() or InFlight(key=key, label=label, started_at=timezone.now())
-        raise AlreadyRunning(running)
+        raise AlreadyRunning(running) from None
     try:
         yield
     finally:

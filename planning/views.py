@@ -1,21 +1,18 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from ai.engine import ai_available
-from ai.errors import AIError
+from ai.errors import AIError, ValidationFailed
 from ai.locks import AlreadyRunning, running, single_flight, tell_busy
 from catalog.models import Skill
-from ai.errors import ValidationFailed
-from planning import gaps, paths
+from planning import gaps, overview, paths
 from planning.forms import AddRequiredSkillForm, RequiredStatusForm, WeeklyHoursForm
 from planning.models import PathProposal, RequiredSkill, Step, StepNote
 from planning.schemas import PathProposalSchema
-from planning import overview
 from profiles.goals import active_goal, goal_view
 from profiles.models import LearningGoal
 from profiles.services import get_or_create_profile, resolve_skill

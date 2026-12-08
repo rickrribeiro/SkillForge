@@ -25,8 +25,8 @@ from pydantic import ValidationError as PydanticValidationError
 
 from ai import siwc
 from ai.errors import AIError, FailureKind, ValidationFailed
-from ai.redact import redact
 from ai.models import AIRun, AISettings
+from ai.redact import redact
 
 logger = logging.getLogger("skillforge.ai")
 T = TypeVar("T", bound=BaseModel)
@@ -84,7 +84,7 @@ class OpenAIEngine:
         try:
             token = siwc.access_token()
         except siwc.SessionExpired as exc:
-            raise AIError(FailureKind.AUTH, f"session expired: {exc}")
+            raise AIError(FailureKind.AUTH, f"session expired: {exc}") from exc
         if not token:
             raise AIError(FailureKind.NOT_CONNECTED, "No ChatGPT connection")
         try:
@@ -95,7 +95,7 @@ class OpenAIEngine:
                 try:
                     token = siwc.access_token(force_refresh=True)
                 except siwc.SessionExpired as expired:
-                    raise AIError(FailureKind.AUTH, f"session expired: {expired}")
+                    raise AIError(FailureKind.AUTH, f"session expired: {expired}") from expired
                 return self._call(token, model, instructions, input, schema, timeout)
             if exc.kind == FailureKind.UNSUPPORTED and type(self)._json_schema_supported:
                 type(self)._json_schema_supported = False
@@ -152,12 +152,12 @@ class OpenAIEngine:
                         if code.endswith("unavailable"):
                             raise AIError(FailureKind.UNAVAILABLE, code)
                         raise AIError(FailureKind.INCOMPLETE, code or event.type)
-        except openai.APITimeoutError:
-            raise AIError(FailureKind.TIMEOUT, "request timed out")
+        except openai.APITimeoutError as exc:
+            raise AIError(FailureKind.TIMEOUT, "request timed out") from exc
         except openai.APIConnectionError as exc:
-            raise AIError(FailureKind.UNAVAILABLE, type(exc).__name__)
+            raise AIError(FailureKind.UNAVAILABLE, type(exc).__name__) from exc
         except openai.APIStatusError as exc:
-            raise _status_error(exc)
+            raise _status_error(exc) from exc
         if not completed:
             raise AIError(FailureKind.INCOMPLETE, "stream ended before response.completed")
         return parse_output("".join(chunks), schema)
@@ -196,7 +196,7 @@ def parse_output(text: str, schema: type[T]) -> T:
     try:
         return schema.model_validate_json(text)
     except PydanticValidationError as exc:
-        raise AIError(FailureKind.CONTRACT, f"{exc.error_count()} schema errors: {exc.errors()[0]['loc']}")
+        raise AIError(FailureKind.CONTRACT, f"{exc.error_count()} schema errors: {exc.errors()[0]['loc']}") from exc
 
 
 # --- Fake engine (tests and offline runs) ----------------------------------

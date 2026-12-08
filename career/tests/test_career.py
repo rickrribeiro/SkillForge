@@ -5,10 +5,14 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ai.engine import FakeEngine
-from ai.models import AIRun
 from ai.errors import AIError, FailureKind
-from career import interviews, jobs, readiness
-from career.models import InterviewSession, InterviewTurn, JobOpportunity, JobRequirement
+from ai.models import AIRun
+from career import jobs, readiness
+from career.models import (
+    InterviewSession,
+    JobOpportunity,
+    JobRequirement,
+)
 from catalog.models import Skill
 from learning.models import Adaptation, Attempt, Exercise
 from learning.tests.helpers import learner_with_path

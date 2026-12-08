@@ -11,7 +11,13 @@ from django.utils import timezone
 
 from ai.engine import get_engine, load_prompt, run_task
 from ai.errors import ValidationFailed
-from career.interviews import _transcript, competencies, end, finding_problems, quoted_in
+from career.interviews import (
+    _transcript,
+    competencies,
+    end,
+    finding_problems,
+    quoted_in,
+)
 from career.jobs import exercise_evidence
 from career.models import InterviewAssessment, InterviewSession
 from catalog.models import Skill
@@ -137,7 +143,7 @@ def start(session: InterviewSession, user, chosen: list[int], minutes: int) -> N
         raise ValueError("Keep at least one topic, or skip the diagnostic.")
     skills = [_resolve(t["skill_ref"], t["competency"] if t["skill_ref"].startswith(NEW_PREFIX) else "", None, user)
               for t in topics]
-    for t, s in zip(topics, skills):
+    for t, s in zip(topics, skills, strict=True):
         t["skill_name"] = s.name
     session.plan = topics
     session.duration_minutes = min(max(minutes, 6), 18)

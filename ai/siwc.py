@@ -211,7 +211,7 @@ def _verify_id_token(id_token: str, client_id: str, nonce: str | None) -> dict:
             id_token, key.key, algorithms=["RS256"], audience=client_id, issuer=ISSUER
         )
     except jwt.PyJWTError as exc:
-        raise SignInError(f"The identity token could not be verified ({type(exc).__name__}).")
+        raise SignInError(f"The identity token could not be verified ({type(exc).__name__}).") from exc
     if nonce is not None and claims.get("nonce") != nonce:
         raise SignInError("The identity token nonce did not match.")
     return claims
@@ -221,7 +221,7 @@ def _token_request(form: dict) -> dict:
     try:
         response = httpx.post(TOKEN_URL, data=form, timeout=20)
     except httpx.HTTPError as exc:
-        raise SignInError(f"Could not reach the OpenAI sign-in service ({type(exc).__name__}).")
+        raise SignInError(f"Could not reach the OpenAI sign-in service ({type(exc).__name__}).") from exc
     if response.status_code != 200:
         try:
             code = response.json().get("error", "unknown_error")

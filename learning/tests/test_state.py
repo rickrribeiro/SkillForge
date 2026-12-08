@@ -4,7 +4,12 @@ from django.urls import reverse
 from ai.engine import FakeEngine
 from learning import state
 from learning.models import Adaptation, Exercise
-from learning.tests.helpers import assessment, exercise_set, learner_with_path, lesson_payload
+from learning.tests.helpers import (
+    assessment,
+    exercise_set,
+    learner_with_path,
+    lesson_payload,
+)
 from planning import paths
 from planning.models import Step
 

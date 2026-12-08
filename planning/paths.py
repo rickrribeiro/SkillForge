@@ -135,10 +135,14 @@ def build_path_input(goal: LearningGoal, analysis: GapAnalysis, base: LearningPa
     ]
     if goal.briefing:
         lines += ["Briefing (confirmed by the learner):", goal.briefing]
-    from career.jobs import requirements_block  # a goal may prepare for a job opportunity
+    from career.jobs import (
+        requirements_block,  # a goal may prepare for a job opportunity
+    )
 
     lines += requirements_block(goal)
-    from curriculum.diagnostic import diagnostic_block  # confirmed diagnostic: observed reasoning, not mastery
+    from curriculum.diagnostic import (
+        diagnostic_block,  # confirmed diagnostic: observed reasoning, not mastery
+    )
 
     lines += diagnostic_block(goal)
     lines += ["", "## Required skills (ref | name | status | importance | rationale | transfer | prerequisites)"]
