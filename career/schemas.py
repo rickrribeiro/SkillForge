@@ -35,6 +35,18 @@ class RequirementMatch(BaseModel):
     basis: str = Field(description="What in the profile this rests on, in one sentence.")
     transfer_from: list[str] = Field(description="Declared skill refs that carry over; only for transferable or partial_gap.")
     to_confirm: str = Field(description="What the learner should confirm or clarify, or empty.")
+    professional: bool = Field(
+        description="True when the requirement asks for professional or production experience (years, shipped or operated systems), "
+        "which study and exercises cannot satisfy."
+    )
+    experience_ref: str = Field(
+        description='For a requirement asking for N years: the declared skill ref whose years it counts, "total" for overall '
+        "professional years, or empty when the profile gives no comparable figure."
+    )
+    profile_evidence: str = Field(
+        description="For 'missing': the exact profile text stating the learner lacks it. Otherwise the exact profile text "
+        "the status rests on, or empty."
+    )
     covered_by: list[str] = Field(
         description="Refs of the linked goal's skills that train this requirement; empty when no goal is linked."
     )

@@ -82,6 +82,10 @@ class JobRequirement(models.Model):
     match_basis = models.TextField(blank=True)
     transfer_from = models.CharField(max_length=200, blank=True)
     to_confirm = models.TextField(blank=True)
+    # Asks for professional or production experience: study prepares for it but never satisfies it.
+    professional = models.BooleanField(default=False)
+    profile_evidence = models.TextField(blank=True, help_text="Exact profile text a declared or missing status rests on.")
+    decided_by_code = models.TextField(blank=True, help_text="A deterministic comparison that set the status, if any.")
 
     class Meta:
         ordering = ["order", "id"]

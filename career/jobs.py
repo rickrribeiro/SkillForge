@@ -225,9 +225,35 @@ def linked_goal_skills(job: JobOpportunity) -> list[Skill]:
     return [r.skill for r in analysis.required.select_related("skill")] if analysis else []
 
 
+YEARS = re.compile(r"(\d+)\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
+
+
+def profile_text(profile) -> str:
+    """The self-reported text a 'missing' status must quote."""
+    return f"{profile.current_role}\n{profile.experience_summary}"
+
+
+def years_check(req: JobRequirement, ref: str, profile) -> tuple[str, str] | None:
+    """Objective comparison of years asked with years the profile states (both self-reported)."""
+    asked = YEARS.search(req.text)
+    if not asked or not ref:
+        return None
+    needed = int(asked.group(1))
+    if ref == "total":
+        have, what = profile.years_experience, "years of professional experience in the profile"
+    else:
+        d = profile.skills.select_related("skill").filter(skill__key=ref).first()
+        if not d or not d.years:
+            return None
+        have, what = d.years, f"declared years of {d.skill.name}"
+    status = Match.DECLARED if have >= needed else Match.PARTIAL_GAP
+    return status, f"Code: {have} {what} against {needed} asked (self-reported, not verified)."
+
+
 def validate_match(job: JobOpportunity):
     reqs = {r.pk: r for r in confirmed(job)}
     declared = {d.skill.key: d.skill_id for d in job.profile.skills.select_related("skill")}
+    said = profile_text(job.profile)
     goal_refs = {s.key for s in linked_goal_skills(job)}
 
     def validate(result: JobMatch) -> None:
@@ -250,6 +276,11 @@ def validate_match(job: JobOpportunity):
             for ref in m.transfer_from:
                 if ref not in declared:
                     problems.append(f"Requirement {m.id}: {ref} is not a declared skill ref.")
+            if m.status == "missing" and not quoted_in(m.profile_evidence, said):
+                problems.append(f"Requirement {m.id} is 'missing' but profile_evidence does not quote the profile saying so; "
+                                "if the profile is silent, use 'unknown'.")
+            if m.experience_ref and m.experience_ref != "total" and m.experience_ref not in declared:
+                problems.append(f"Requirement {m.id}: experience_ref {m.experience_ref} is not a declared skill ref or 'total'.")
             for ref in m.covered_by:
                 if ref not in goal_refs:
                     problems.append(f"Requirement {m.id}: covered_by {ref} is not a skill of the linked goal.")
@@ -273,7 +304,13 @@ def match(job: JobOpportunity, user) -> JobOpportunity:
             req.related_skills.set([goal_skills[ref] for ref in m.covered_by if ref in goal_skills])
             req.match, req.match_basis, req.to_confirm = m.status, m.basis, m.to_confirm
             req.transfer_from = ", ".join(names[r] for r in m.transfer_from if r in names)[:200]
-            if req.skill_id in evidence:
+            req.professional = m.professional or req.kind == Kind.EXPERIENCE
+            req.profile_evidence = m.profile_evidence
+            req.decided_by_code = ""
+            if check := years_check(req, m.experience_ref, job.profile):
+                req.match, req.decided_by_code = check
+            # Study and exercises prepare for professional experience; they never satisfy it.
+            if req.skill_id in evidence and not req.professional and req.is_skill:
                 req.match = Match.DEMONSTRATED
                 req.match_basis = f"{evidence[req.skill_id]} Profile: {m.basis}"
             req.save()

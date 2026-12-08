@@ -89,8 +89,10 @@
         <ul class="divide-y divide-stone-100 text-sm">
           {% for r in reqs %}
           <li class="px-4 py-2.5">
-            <p class="font-medium text-ink">{{ r.text }} {% if r.kind == "desired" %}<span class="tag-neutral">desirable</span>{% endif %}</p>
+            <p class="font-medium text-ink">{{ r.text }} {% if r.kind == "desired" %}<span class="tag-neutral">desirable</span>{% endif %}{% if r.professional %} <span class="tag-neutral" title="Study prepares for it; only past work satisfies it">professional experience</span>{% endif %}</p>
             <p class="mt-0.5 text-xs text-zinc-600">{{ r.match_basis }}{% if r.transfer_from %} <span class="text-amber-800">From: {{ r.transfer_from }}.</span>{% endif %}</p>
+            {% if r.decided_by_code %}<p class="mt-0.5 text-xs text-zinc-600">{{ r.decided_by_code }}</p>{% endif %}
+            {% if r.profile_evidence and status == "missing" %}<p class="mt-0.5 text-xs text-zinc-500">Your profile: “{{ r.profile_evidence }}”</p>{% endif %}
             {% if r.to_confirm %}<p class="mt-0.5 text-xs text-sky-800">To confirm: {{ r.to_confirm }}</p>{% endif %}
           </li>
           {% endfor %}
