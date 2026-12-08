@@ -5,6 +5,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from ai.engine import FakeEngine
+from ai.models import AIRun
 from ai.errors import AIError, FailureKind
 from career import interviews, jobs, readiness
 from career.models import InterviewSession, InterviewTurn, JobOpportunity, JobRequirement
@@ -43,6 +44,13 @@ def extraction(**over):
     }
     data.update(over)
     return data
+
+
+def match_item(req, status, **over):
+    item = {"id": req.pk, "status": status, "basis": "profile", "transfer_from": [], "to_confirm": "", "covered_by": [],
+            "professional": False, "experience_ref": "", "profile_evidence": ""}
+    item.update(over)
+    return item
 
 
 def move(action="ask", competency="Golang", question="How do goroutines get scheduled?", probe="foundations"):
@@ -84,6 +92,10 @@ class JobTests(TestCase):
         self.assertIn("does not say what the inference rests on", problems)
         self.assertIn("99999 ('Go') is not an official skill ref", problems)
         self.assertEqual(job.requirements.count(), 5)  # the corrected answer
+        run = AIRun.objects.latest("created_at")  # why the retry happened stays inspectable
+        self.assertEqual(run.attempts, 2)
+        self.assertIn("attempt 1:", run.rejected_problems)
+        self.assertIn("is not in the description", run.rejected_problems)
 
     def test_ai_failure_keeps_the_description_and_changes_nothing(self):
         job = self.new_job(AIError(FailureKind.TIMEOUT, "slow"))
@@ -113,11 +125,11 @@ class JobTests(TestCase):
         jobs.save_review(job, self.user, {}, [], confirm=True)
         return job
 
-    def match_for(self, job, **statuses):
+    def match_for(self, job, extra=None, **statuses):
+        extra = extra or {}
         reqs = list(jobs.confirmed(job))
         return {"summary": "Strong SQL, Go is new.", "preparation": ["Build one Go endpoint."],
-                "requirements": [{"id": r.pk, "status": statuses.get(r.text, "missing"), "basis": "profile",
-                                  "transfer_from": [], "to_confirm": "", "covered_by": []} for r in reqs]}
+                "requirements": [match_item(r, statuses.get(r.text, "unknown"), **extra.get(r.text, {})) for r in reqs]}
 
     def test_match_never_accepts_declared_without_a_declaration_and_adds_evidence_by_code(self):
         job = self.confirmed_job()
@@ -143,6 +155,43 @@ class JobTests(TestCase):
         go = job.requirements.get(text="Go in production")
         self.assertEqual(go.match, "demonstrated")
         self.assertIn("Zero values", go.match_basis)
+
+    def test_professional_requirements_are_never_satisfied_by_exercises(self):
+        goal, path = learner_with_path(self, username="bo")
+        self.user = goal.user
+        ex = Exercise.objects.create(step=path.steps.get(key="go-basics"), kind="implementation", title="Handler",
+                                     prompt_markdown="?", criteria=["x"], reference_answer="r")
+        Attempt.objects.create(exercise=ex, answer="a", condition="independent", verdict="correct", feedback="ok")
+        job = self.new_job(extraction())
+        jobs.save_review(job, self.user, {}, [], confirm=True)
+        FakeEngine.script(self.match_for(job, extra={"Go in production": {"professional": True}}))
+        jobs.match(job, self.user)
+        go = job.requirements.get(text="Go in production")
+        self.assertEqual((go.professional, go.match), (True, "unknown"))
+        jobs.link_goal(job, goal)
+        r = readiness.compute(goal)
+        self.assertIn("Go in production", [row.name for row in r["professional"]])
+        self.assertNotIn("Go in production", [row.name for row in r["rows"]])
+
+    def test_missing_needs_the_profile_saying_so_and_years_are_compared_by_code(self):
+        profile = self.goal.profile
+        profile.experience_summary = "Eight years of Node.js services. No production Go experience."
+        profile.save()
+        job = self.new_job(extraction(requirements=extraction()["requirements"] + [
+            {"kind": "experience", "text": "3+ years of backend development", "evidence": "3+ years of backend development experience required",
+             "inferred": False, "note": "", "skill_ref": ""}]))
+        jobs.save_review(job, self.user, {}, [], confirm=True)
+        silent = self.match_for(job, **{"Go in production": "missing"})
+        quoted = self.match_for(job, extra={"Go in production": {"profile_evidence": "No production Go experience."},
+                                            "3+ years of backend development": {"experience_ref": "total"}},
+                                **{"Go in production": "missing", "3+ years of backend development": "unknown"})
+        FakeEngine.script(silent, quoted)
+        jobs.match(job, self.user)
+        self.assertIn("if the profile is silent, use 'unknown'", FakeEngine.calls[-1]["input"])
+        years = job.requirements.get(text="3+ years of backend development")
+        self.assertEqual((years.match, years.professional), ("declared", True))
+        self.assertIn("Code: 8 years of professional experience in the profile against 3 asked", years.decided_by_code)
+        self.assertEqual(job.requirements.get(text="Go in production").match, "missing")
 
     def test_goal_from_job_passes_confirmed_requirements_to_the_gap_analysis(self):
         job = self.confirmed_job()
@@ -300,8 +349,8 @@ class InterviewTests(TestCase):
 
         def payload(covered):
             return {"summary": "s", "preparation": [], "requirements": [
-                {"id": r.pk, "status": "missing", "basis": "b", "transfer_from": [], "to_confirm": "",
-                 "covered_by": covered if r.text == "Go in production" else []} for r in jobs.confirmed(job)]}
+                match_item(r, "unknown", covered_by=covered if r.text == "Go in production" else [])
+                for r in jobs.confirmed(job)]}
 
         FakeEngine.script(payload(["x-not-in-goal"]), payload([self.golang.key, self.conc.key]))
         jobs.match(job, self.goal.user)

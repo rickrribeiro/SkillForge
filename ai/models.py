@@ -41,6 +41,8 @@ class AIRun(models.Model):
     output_mode = models.CharField(max_length=20, blank=True, help_text="json_schema or schema_in_instructions")
     failure_kind = models.CharField(max_length=20, choices=FailureKind, blank=True)
     failure_detail = models.CharField(max_length=500, blank=True)
+    # Semantic problems that triggered a corrective retry, kept even when the retry succeeded.
+    rejected_problems = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -25,6 +25,7 @@ from pydantic import ValidationError as PydanticValidationError
 
 from ai import siwc
 from ai.errors import AIError, FailureKind, ValidationFailed
+from ai.redact import redact
 from ai.models import AIRun, AISettings
 
 logger = logging.getLogger("skillforge.ai")
@@ -282,6 +283,7 @@ def run_task(
     last_error: AIError | None = None
     prompt_input = input
     totals: dict = {}
+    rejected: list[str] = []
 
     def collect_usage():
         usage = getattr(engine, "usage", None) or {}
@@ -309,6 +311,7 @@ def run_task(
                     validate(result)
             except ValidationFailed as exc:
                 last_error = AIError(FailureKind.SEMANTIC, str(exc))
+                rejected += [f"attempt {attempts}: {p}" for p in exc.problems[:15]]
                 prompt_input = (
                     f"{input}\n\n## Your previous answer was rejected\n"
                     + "\n".join(f"- {p}" for p in exc.problems[:15])
@@ -323,14 +326,17 @@ def run_task(
                 if exc.kind in (FailureKind.UNAVAILABLE, FailureKind.RATE_LIMITED):
                     time.sleep(min(2**attempts, 8) if engine.name != "fake" else 0)
             else:
-                _record(task, engine, version, user, AIRun.Status.SUCCEEDED, attempts, started, usage=totals)
+                _record(task, engine, version, user, AIRun.Status.SUCCEEDED, attempts, started, usage=totals,
+                        rejected=rejected)
                 return result
 
-    _record(task, engine, version, user, AIRun.Status.FAILED, attempts, started, last_error, usage=totals)
+    _record(task, engine, version, user, AIRun.Status.FAILED, attempts, started, last_error, usage=totals,
+            rejected=rejected)
     raise last_error
 
 
-def _record(task, engine, version, user, status, attempts, started, error: AIError | None = None, usage=None):
+def _record(task, engine, version, user, status, attempts, started, error: AIError | None = None, usage=None,
+            rejected=()):
     usage = usage or {}
     AIRun.objects.create(
         input_tokens=usage.get("input_tokens"),
@@ -346,4 +352,5 @@ def _record(task, engine, version, user, status, attempts, started, error: AIErr
         duration_ms=int((time.monotonic() - started) * 1000),
         failure_kind=error.kind if error else "",
         failure_detail=error.detail if error else "",
+        rejected_problems=redact("\n".join(rejected))[:4000],
     )
