@@ -51,6 +51,15 @@ class RenderingSecurityTests(TestCase):
             self.assertNotIn('class="mermaid"', render_markdown(fence.format(src)), src)
         self.assertIn("&lt;&lt;interface&gt;&gt;", render_markdown(fence.format("classDiagram\n  class S {\n    <<interface>>\n  }")))
 
+    def test_a_semicolon_inside_sequence_text_does_not_break_the_diagram(self):
+        # Mermaid ends a sequence statement at `;`: "not active; holder unchanged" was a parse error in the browser.
+        src = "sequenceDiagram\n  Note over W,L: Original SELECT not active; holder unchanged\n  W->>L: done;\n"
+        out = render_markdown(f"```mermaid\n{src}```")
+        self.assertIn("not active#59; holder unchanged", out)
+        self.assertIn("W-&gt;&gt;L: done;\n", out)  # a terminator at the end of a line stays as it is
+        flow = render_markdown("```mermaid\nflowchart LR\n  A --> B; B --> C\n```")
+        self.assertIn("A --&gt; B; B --&gt; C", flow)  # only sequence diagrams are changed
+
     def test_callouts_and_collapsed_answers(self):
         out = render_markdown("> [!WARNING] Careful.\n\n> [!ANSWER] It blocks.")
         self.assertIn('class="callout callout-warning"', out)

@@ -23,6 +23,8 @@ MERMAID_FORBIDDEN = re.compile(
     r"%%\{|javascript:|\bhref\b|::icon\(|<\s*[A-Za-z/!?]|^\s*(click|style|classDef|linkStyle)\b", re.I | re.M
 )
 STEREOTYPE = re.compile(r"<<[A-Za-z][\w-]*>>")
+# In a sequence diagram `;` ends a statement, so one inside a message or note breaks the diagram.
+INNER_SEMICOLON = re.compile(r";(?=[ \t]*\S)")
 MAX_DIAGRAMS = 15  # a safety cap, above the largest reference range in the lesson prompt
 FENCE = re.compile(r"^```mermaid[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
 BLOCKQUOTE = re.compile(r"<blockquote>(.*?)</blockquote>", re.S)
@@ -64,6 +66,13 @@ def mermaid_problem(source: str) -> str:
 
 def safe_mermaid(source: str) -> bool:
     return not mermaid_problem(source)
+
+
+def client_mermaid(source: str) -> str:
+    """The diagram as the client renderer must receive it: a `;` inside sequence text becomes Mermaid's `#59;`."""
+    if source.lstrip().startswith("sequenceDiagram"):
+        return INNER_SEMICOLON.sub("#59;", source)
+    return source
 
 
 def _blockquote(match: re.Match) -> str:
@@ -112,7 +121,7 @@ def render_markdown(text: str) -> SafeString:
     )
     rendered = BLOCKQUOTE.sub(_blockquote, rendered)
     for i, source in enumerate(diagrams):
-        block = f'<pre class="mermaid">{html.escape(source)}</pre>'
+        block = f'<pre class="mermaid">{html.escape(client_mermaid(source))}</pre>'
         rendered = rendered.replace(f"<p>MERMAIDPLACEHOLDER{i}</p>", block)
     clean = nh3.clean(
         rendered,
