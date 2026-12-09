@@ -108,6 +108,12 @@ All demo data is synthetic. `var/` (database, secret key, OAuth credentials, val
 
 SkillForge is meant to run locally over `http://127.0.0.1` (`DEBUG` defaults to on; `manage.py check --deploy` warns about HTTPS settings, as expected). Logs redact OAuth codes, tokens and secrets (including the `runserver` access log), and Settings shows the connected account's email masked.
 
+## Agent files
+
+- `AGENTS.md` holds the instructions for coding agents. `CLAUDE.md` points Claude Code to it.
+- `.worklog/README.md` is the decision log.
+- `agent-logs/` holds sanitized copies of the Claude Code session logs, including the subagent logs. Local paths, e-mails, account and organization IDs, OAuth values, screenshots and quotes from an unrelated private project are replaced with placeholders such as `<path>` or `<email>`.
+
 ## Validation
 
 `uv run python manage.py validate_scenario` runs one synthetic learner against the real AI and exports every artifact; `--until-plan` stops after the interview, gap analysis and plan. `benchmark_reviews` runs each lesson reviewer once on fixed fixtures. Both write to `var/validation/` and are never run by tests.

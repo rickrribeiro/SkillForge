@@ -1,0 +1,13 @@
+{
+ "agentType": "web-fetch",
+ "isBuiltIn": true,
+ "description": "Read SIWC official docs",
+ "toolUseId": "toolu_01Tr4SDSk12X3oxRGmAbiXjD",
+ "spawnDepth": 1,
+ "requestShape": "foreground",
+ "requestNonInteractive": false,
+ "model": "claude-haiku-5-5",
+ "pickedEffortModel": "claude-opus-5-5",
+ "modelNotNamed": true,
+ "finished": true
+}
