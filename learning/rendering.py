@@ -23,7 +23,7 @@ MERMAID_FORBIDDEN = re.compile(
     r"%%\{|javascript:|\bhref\b|::icon\(|<\s*[A-Za-z/!?]|^\s*(click|style|classDef|linkStyle)\b", re.I | re.M
 )
 STEREOTYPE = re.compile(r"<<[A-Za-z][\w-]*>>")
-MAX_DIAGRAMS = 12  # a safety cap, above what any lesson should need
+MAX_DIAGRAMS = 15  # a safety cap, above the largest reference range in the lesson prompt
 FENCE = re.compile(r"^```mermaid[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
 BLOCKQUOTE = re.compile(r"<blockquote>(.*?)</blockquote>", re.S)
 KINDS = "NOTE|TIP|IMPORTANT|WARNING|EXAMPLE|ANSWER"

@@ -70,7 +70,7 @@ class LessonTests(TestCase):
         FakeEngine.script(lesson_payload())
         self.client.post(reverse("lesson_generate", args=[self.step.pk]))
         lesson = Lesson.objects.get()
-        self.assertEqual(lesson.prompt_version, "3")
+        self.assertEqual(lesson.prompt_version, "4")
         # Context slice: earlier steps with their real state (not assumed mastered), later ones only named.
         sent = FakeEngine.calls[-1]["input"]
         self.assertIn("Go Basics: Objective of go-basics [to do, no lesson yet, no assessed answer]", sent)
