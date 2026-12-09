@@ -33,7 +33,7 @@ Each learning goal is an independent journey (its own interview, analysis, plan 
 | Extension | What it does |
 |---|---|
 | Planning interview | Optional, recommended by rules; one question at a time; produces an editable briefing per goal. |
-| Masterclasses | On-demand lesson per step with a fixed pedagogical arc, restricted Mermaid diagrams and collapsed answers. It sees what you have really done on earlier steps and keeps the libraries earlier lessons chose. *Explain this differently* adds a short complementary explanation instead of rewriting the lesson. |
+| Masterclasses | On-demand lesson per step with a fixed pedagogical arc, diagrams next to the concepts they explain (architecture, sequence, flow, states, timelines, hierarchies; Mermaid, restricted for safety) and collapsed answers. It sees what you have really done on earlier steps and keeps the libraries earlier lessons chose. *Explain this differently* adds a short complementary explanation instead of rewriting the lesson. |
 | Lesson review center | Six specialist reviewers (technical, pedagogical, visual, examples; accessibility and content freshness optional) run only when you ask. Each returns localized proposals on one shared contract. Code checks anchors, safety and conflicts, and you choose what to apply: every applied set is a new lesson version, with undo. Exercises, answers and progress are never touched. |
 | Practice and assessment | Exercises with criteria; the server decides the attempt's condition (unaided, with hint, retry, after the solution); feedback per criterion. |
 | Adaptation | One evidence-linked suggestion per difficulty; plan changes go through the reviewed-diff path. |

@@ -49,7 +49,9 @@
 {% block scripts %}
 <script src="{% static 'js/mermaid.min.js' %}"></script>
 <script>
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral", fontFamily: "Inter, system-ui, sans-serif",
+    // Natural size (scroll when wider than the column) instead of shrinking wide diagrams; wrap long messages and notes.
+    flowchart: { htmlLabels: false, useMaxWidth: false }, sequence: { wrap: true } });
   mermaid.run({ querySelector: ".lesson pre.mermaid", suppressErrors: true }).catch(() => {});
 </script>
 {% endblock %}

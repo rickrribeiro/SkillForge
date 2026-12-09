@@ -3,7 +3,7 @@
 The model never gets to emit HTML or JavaScript: raw HTML is escaped,
 the output is sanitized with nh3 against a small allowlist, and Mermaid
 diagrams are passed as plain text to a client renderer in strict mode,
-only for a few diagram types and without directives, links or styles.
+only for a few diagram types and without directives, links, styles or HTML.
 """
 
 import html
@@ -13,9 +13,17 @@ import markdown
 import nh3
 from django.utils.safestring import SafeString, mark_safe
 
-MERMAID_TYPES = ("flowchart", "graph", "sequenceDiagram", "stateDiagram-v2", "stateDiagram", "erDiagram", "classDiagram")
-MERMAID_FORBIDDEN = re.compile(r"%%\{|\bclick\b|\bhref\b|<|javascript:|\bstyle\b|\bclassDef\b|\blinkStyle\b", re.I)
-MAX_DIAGRAMS = 8
+MERMAID_TYPES = (
+    "flowchart", "graph", "sequenceDiagram", "stateDiagram-v2", "stateDiagram", "erDiagram", "classDiagram",
+    "timeline", "mindmap",
+)
+# Directives, interaction, styling and anything that opens an HTML tag. Arrows (`<--`, `<|--`), comparisons
+# (`a < b`) and stereotypes (`<<interface>>`, `<<choice>>`) are diagram syntax, not HTML, and stay allowed.
+MERMAID_FORBIDDEN = re.compile(
+    r"%%\{|javascript:|\bhref\b|::icon\(|<\s*[A-Za-z/!?]|^\s*(click|style|classDef|linkStyle)\b", re.I | re.M
+)
+STEREOTYPE = re.compile(r"<<[A-Za-z][\w-]*>>")
+MAX_DIAGRAMS = 12  # a safety cap, above what any lesson should need
 FENCE = re.compile(r"^```mermaid[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
 BLOCKQUOTE = re.compile(r"<blockquote>(.*?)</blockquote>", re.S)
 KINDS = "NOTE|TIP|IMPORTANT|WARNING|EXAMPLE|ANSWER"
@@ -43,9 +51,19 @@ ALLOWED_ATTRIBUTES = {
 }
 
 
-def safe_mermaid(source: str) -> bool:
+def mermaid_problem(source: str) -> str:
+    """Why a diagram would not be rendered, or "" when it is safe to hand to the client renderer."""
     first = source.strip().splitlines()[0].strip() if source.strip() else ""
-    return first.split(" ")[0] in MERMAID_TYPES and not MERMAID_FORBIDDEN.search(source)
+    if first.split(" ")[0] not in MERMAID_TYPES:
+        return f"unsupported diagram type '{first[:40]}'"
+    found = MERMAID_FORBIDDEN.search(STEREOTYPE.sub("", source))
+    if found:
+        return f"forbidden syntax '{found.group(0).strip()[:20]}' (no directives, links, styling, icons or HTML)"
+    return ""
+
+
+def safe_mermaid(source: str) -> bool:
+    return not mermaid_problem(source)
 
 
 def _blockquote(match: re.Match) -> str:

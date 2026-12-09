@@ -32,6 +32,25 @@ class RenderingSecurityTests(TestCase):
         directive = render_markdown("```mermaid\n%%{init: {}}%%\nflowchart LR\n A-->B\n```")
         self.assertNotIn('class="mermaid"', directive)
 
+    def test_diagram_syntax_with_angle_brackets_renders_but_html_and_styling_do_not(self):
+        fence = "```mermaid\n{}\n```"
+        for src in (
+            "classDiagram\n  class Store {\n    <<interface>>\n  }\n  Store <|-- PgStore",
+            "stateDiagram-v2\n  state check <<choice>>\n  [*] --> check",
+            "flowchart LR\n  A <--> B\n  B -->|n < 10| C",
+            "timeline\n  title Request\n  t0 : handler starts\n  t1 : ctx cancelled",
+            "mindmap\n  root((Context))\n    Deadline\n    Values",
+        ):
+            self.assertIn('<pre class="mermaid">', render_markdown(fence.format(src)), src)
+        for src in (
+            "flowchart LR\n  A[<b>x</b>] --> B",
+            "flowchart LR\n  A --> B\n  style A fill:#f00",
+            "mindmap\n  root\n    A::icon(fa fa-book)",
+            "pie\n  \"a\" : 1",
+        ):
+            self.assertNotIn('class="mermaid"', render_markdown(fence.format(src)), src)
+        self.assertIn("&lt;&lt;interface&gt;&gt;", render_markdown(fence.format("classDiagram\n  class S {\n    <<interface>>\n  }")))
+
     def test_callouts_and_collapsed_answers(self):
         out = render_markdown("> [!WARNING] Careful.\n\n> [!ANSWER] It blocks.")
         self.assertIn('class="callout callout-warning"', out)
@@ -51,7 +70,7 @@ class LessonTests(TestCase):
         FakeEngine.script(lesson_payload())
         self.client.post(reverse("lesson_generate", args=[self.step.pk]))
         lesson = Lesson.objects.get()
-        self.assertEqual(lesson.prompt_version, "2")
+        self.assertEqual(lesson.prompt_version, "3")
         # Context slice: earlier steps with their real state (not assumed mastered), later ones only named.
         sent = FakeEngine.calls[-1]["input"]
         self.assertIn("Go Basics: Objective of go-basics [to do, no lesson yet, no assessed answer]", sent)
@@ -74,6 +93,14 @@ class LessonTests(TestCase):
         FakeEngine.script({"central_question": "Q", "content_markdown": "Too short."}, lesson_payload())
         self.client.post(reverse("lesson_generate", args=[self.step.pk]))
         self.assertIn("too short", FakeEngine.calls[-1]["input"])
+        self.assertEqual(Lesson.objects.count(), 1)
+
+    def test_a_diagram_the_renderer_would_drop_is_sent_back_for_correction(self):
+        bad = lesson_payload()
+        bad["content_markdown"] += "\n```mermaid\nflowchart LR\n  A[Promise<void>] --> B\n```\n"
+        FakeEngine.script(bad, lesson_payload())
+        self.client.post(reverse("lesson_generate", args=[self.step.pk]))
+        self.assertIn("Mermaid diagram 1 ('flowchart LR'): forbidden syntax", FakeEngine.calls[-1]["input"])
         self.assertEqual(Lesson.objects.count(), 1)
 
     def test_failure_keeps_previous_lesson(self):

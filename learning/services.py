@@ -7,6 +7,7 @@ from django.db import transaction
 from ai.engine import get_engine, load_prompt, run_task
 from ai.errors import ValidationFailed
 from learning.models import Attempt, Exercise, Explanation, Lesson, TutorMessage
+from learning.rendering import FENCE, MAX_DIAGRAMS, mermaid_problem
 from learning.schemas import ExplanationDraft, LessonDraft, TutorReply
 from planning.models import RequiredSkill, Step
 
@@ -132,8 +133,19 @@ def validate_lesson(draft: LessonDraft) -> None:
         problems.append("Include concrete code examples in fenced code blocks.")
     if not draft.central_question.strip():
         problems.append("central_question is empty.")
+    problems += diagram_problems(body)
     if problems:
         raise ValidationFailed(problems)
+
+
+def diagram_problems(body: str) -> list[str]:
+    """Diagrams the renderer would drop to plain text, named so the corrective retry can fix them."""
+    sources = FENCE.findall(body)
+    problems = [f"Mermaid diagram {i} ('{s.strip().splitlines()[0][:40] if s.strip() else ''}'): {why}. Fix its syntax."
+                for i, s in enumerate(sources, 1) if (why := mermaid_problem(s))]
+    if len(sources) > MAX_DIAGRAMS:
+        problems.append(f"{len(sources)} diagrams; at most {MAX_DIAGRAMS} are shown. Keep the ones that teach the most.")
+    return problems
 
 
 def generate_lesson(step: Step, focus: str = "") -> Lesson:

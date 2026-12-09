@@ -71,7 +71,7 @@ class ReviewTests(TestCase):
         self.assertEqual(call["input"].count("Cancellation is a signal, not a kill switch."), 1)
         self.assertIn("Earlier steps with what the learner has really done", call["input"])
         self.assertIn("Zero findings is a valid", call["instructions"])
-        self.assertEqual(LessonReview.objects.get().prompt_version, "1+1")
+        self.assertEqual(LessonReview.objects.get().prompt_version, "1+2")
 
     def test_anchors_must_exist_once_and_content_must_be_safe(self):
         self.run_review(
